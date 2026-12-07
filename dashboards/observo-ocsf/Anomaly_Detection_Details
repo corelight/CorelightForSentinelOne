@@ -226,7 +226,7 @@
     },
     {
       graphStyle: "",
-      query: "metadata.product.vendor_name = 'Corelight'\nAND metadata.log_name in ('notice', 'suricata_corelight', 'yara_corelight', 'corelight_ml_results')\nAND metadata.log_provider=*\nAND src_endpoint.ip=* AND dst_endpoint.ip=*\n| let signature = metadata.log_name == 'notice' ? unmapped.note : (metadata.log_name == 'suricata_corelight' ? finding_info.title : (metadata.log_name == 'yara_corelight' ? finding_info.title : (metadata.log_name == 'corelight_ml_results' ? unmapped.alert_info.alert_name : null)))\n| filter !isempty(signature)\n| group first_ts = min(time), last_ts = max(time), Connections = count(!isempty(connection_info.uid)), sev = array_agg_distinct(severity) by signature, src_ip = src_endpoint.ip, dest_ip = dst_endpoint.ip, sourcetype = metadata.log_name\n| sort first_ts\n| let corelight_detection = format(\"%s | %s\", signature, src_ip)\n| let first_alert_time = simpledateformat(first_ts*1000000, \"MMMM dd, hh:mm:ss a\")\n| let last_alert_time = simpledateformat(last_ts*1000000, \"MMMM dd, hh:mm:ss a\")\n| let severity = sev.filter(func(x) -> !isempty(x)).sort().to_string(\"\\n\")\n| columns \"First Alert Time\"=first_alert_time, \"Last Alert Time\"=last_alert_time, \"Source Type\"=sourcetype, \"Severity\"=severity, \"Corelight Detection\"=corelight_detection, \"Signature\" = signature, \"Destination IP\"=dest_ip, Connections",
+      query: "metadata.product.vendor_name = 'Corelight'\nAND metadata.log_name in ('notice', 'suricata_corelight', 'yara_corelight', 'corelight_ml_results')\nAND metadata.log_provider=*\nAND evidences\\[0\\].src_endpoint.ip=* AND evidences\\[0\\].dst_endpoint.ip=*\n| let signature = metadata.log_name == 'notice' ? unmapped.note : (metadata.log_name == 'suricata_corelight' ? finding_info.title : (metadata.log_name == 'yara_corelight' ? finding_info.title : (metadata.log_name == 'corelight_ml_results' ? unmapped.alert_info.alert_name : null)))\n| filter !isempty(signature)\n| group first_ts = min(time), last_ts = max(time), Connections = count(!isempty(connection_info.uid)), sev = array_agg_distinct(severity) by signature, src_ip = evidences\\[0\\].src_endpoint.ip, dest_ip = evidences\\[0\\].dst_endpoint.ip, sourcetype = metadata.log_name\n| sort first_ts\n| let corelight_detection = format(\"%s | %s\", signature, src_ip)\n| let first_alert_time = simpledateformat(first_ts*1000000, \"MMMM dd, hh:mm:ss a\")\n| let last_alert_time = simpledateformat(last_ts*1000000, \"MMMM dd, hh:mm:ss a\")\n| let severity = sev.filter(func(x) -> !isempty(x)).sort().to_string(\"\\n\")\n| columns \"First Alert Time\"=first_alert_time, \"Last Alert Time\"=last_alert_time, \"Source Type\"=sourcetype, \"Severity\"=severity, \"Corelight Detection\"=corelight_detection, \"Signature\" = signature, \"Destination IP\"=dest_ip, Connections",
       title: "Detection Activity from Source IP to Destination IP",
       layout: {
   h: 14,
@@ -298,11 +298,11 @@
       name: "Connection UID"
     },
     {
-      facet: "src_endpoint.ip",
+      facet: "evidences[0].src_endpoint.ip",
       name: "Source IP"
     },
     {
-      facet: "dst_endpoint.ip",
+      facet: "evidences[0].dst_endpoint.ip",
       name: "Destination IP"
     }
   ]
