@@ -460,42 +460,127 @@ local function getEitherValue(event, key1, key2)
     return getValue(event, key2)
 end
 
--- "eCAP" endpoint-agent identity for the originating side
+-- OCSF Operating System type_id for the Endpoint Enrichment ostype string.
+local EP_OS_TYPES = {
+    windows = {"Windows", 100}, linux = {"Linux", 200}, android = {"Android", 201},
+    macos = {"macOS", 300}, mac = {"macOS", 300}, darwin = {"macOS", 300},
+    ios = {"iOS", 301}, ipados = {"iPadOS", 302},
+}
+
+-- OCSF Endpoint type_id for the Endpoint Enrichment machine type string.
+local EP_DEVICE_TYPES = {
+    server = 1, desktop = 2, workstation = 2, laptop = 3, tablet = 4,
+    mobile = 5, phone = 5, virtual = 6, vm = 6, iot = 7, browser = 8,
+    firewall = 9, switch = 10, hub = 11, router = 12,
+}
+
+-- Endpoint identity from Corelight's Zeek-Endpoint-Enrichment package (and
+-- eCAP), for one side of the connection ("orig" -> src_endpoint, "resp" ->
+-- dst_endpoint). The package logs id.<side>_ep_* on every log with an "id"
+-- field, or <side>_ep_* on conn (extra_logging_conn) and _red logs.
+--   name   -> hostname (wins over DNS PTR names)
+--   ostype -> os.name/type   type   -> type/type_id
+--   uid    -> depends on source: for "SentinelOne Agents" it's the agent
+--             uuid -> uid, agent_list[0].uid (vendor SentinelOne) and, for
+--             the originator, top-level agent.uuid. Other sources' uids
+--             (S1 Rogues/Network Discovery ids, CrowdStrike, MS Defender,
+--             Tenable, Axonius ...) aren't agents and stay in unmapped.
+--   source, status, cid stay in unmapped.
+local function enrichEndpointFromAgent(event, result, mapped_keys, side, observables)
+    local prefix = (side == "orig") and "src_endpoint" or "dst_endpoint"
+    local function ep(field, keep_unmapped)
+        local v = getEitherValue(event, "id." .. side .. "_ep_" .. field, side .. "_ep_" .. field)
+        if not keep_unmapped then
+            mapped_keys["id." .. side .. "_ep_" .. field] = true
+            mapped_keys[side .. "_ep_" .. field] = true
+        end
+        if v == nil or isPlaceholder(v) then return nil end
+        return v
+    end
+
+    local ep_name, ep_ostype, ep_type = ep("name"), ep("ostype"), ep("type")
+    local ep_source = ep("source", true)
+    local is_s1_agent = ep_source ~= nil and string.lower(ep_source) == "sentinelone agents"
+    local ep_uid = ep("uid", not is_s1_agent)
+
+    if ep_name ~= nil then setNestedField(result, prefix .. ".hostname", ep_name) end
+    if ep_ostype ~= nil then
+        local os = EP_OS_TYPES[string.lower(ep_ostype)]
+        setNestedField(result, prefix .. ".os.name", ep_ostype)
+        setNestedField(result, prefix .. ".os.type", os and os[1] or "Other")
+        setNestedField(result, prefix .. ".os.type_id", os and os[2] or 99)
+    end
+    if ep_type ~= nil then
+        setNestedField(result, prefix .. ".type", ep_type)
+        setNestedField(result, prefix .. ".type_id", EP_DEVICE_TYPES[string.lower(ep_type)] or 99)
+    end
+    -- The SentinelOne enhancement in AI SIEM needs the flat endpoint.name,
+    -- endpoint.type and endpoint.os fields (strings, as in S1's own data)
+    -- for the originating host; endpoint.name is filled in by
+    -- syncEndpointNames once the final hostname is known.
+    if side == "orig" then
+        if ep_type ~= nil then setNestedField(result, "endpoint.type", ep_type) end
+        if ep_ostype ~= nil then setNestedField(result, "endpoint.os", ep_ostype) end
+    end
+
+    if is_s1_agent and ep_uid ~= nil then
+        setNestedField(result, prefix .. ".uid", ep_uid)
+        setNestedField(result, prefix .. ".agent_list[0].uid", ep_uid)
+        setNestedField(result, prefix .. ".agent_list[0].vendor_name", "SentinelOne")
+        if side == "orig" then setNestedField(result, "agent.uuid", ep_uid) end
+    end
+
+    if observables ~= nil then
+        if is_s1_agent and ep_uid ~= nil then addObservables(observables, prefix .. ".uid", "Endpoint UID", 40, ep_uid) end
+        if ep_name ~= nil then addObservables(observables, prefix .. ".hostname", "Hostname", 1, ep_name) end
+    end
+    return is_s1_agent and ep_uid or nil, ep_name
+end
+
 local function enrichSrcEndpointFromAgent(event, result, mapped_keys, observables)
-    local ep_uid  = getEitherValue(event, "id.orig_ep_uid",  "orig_ep_uid")
-    local ep_name = getEitherValue(event, "id.orig_ep_name", "orig_ep_name")
-    if ep_name == nil or ep_name == "" then
-        ep_name = getEitherValue(event, "id.orig_ep_source", "orig_ep_source")
-    end
-    if ep_uid ~= nil and not isPlaceholder(ep_uid) then
-        setNestedField(result, "src_endpoint.uid", ep_uid)
-    end
-    if ep_name ~= nil and not isPlaceholder(ep_name) then
-        setNestedField(result, "src_endpoint.hostname", ep_name)
-    end
-    mapped_keys["id.orig_ep_uid"] = true
-    mapped_keys["orig_ep_uid"] = true
-    mapped_keys["id.orig_ep_name"] = true
-    mapped_keys["orig_ep_name"] = true
-    mapped_keys["id.orig_ep_source"] = true
-    mapped_keys["orig_ep_source"] = true
-    if observables ~= nil and ep_uid ~= nil and not isPlaceholder(ep_uid) then
-        addObservables(observables, "src_endpoint.uid", "Endpoint UID", 40, ep_uid)
-    end
-    return ep_uid, ep_name
+    return enrichEndpointFromAgent(event, result, mapped_keys, "orig", observables)
 end
 
--- eCAP endpoint-agent identity for the responding side
-local function enrichDstEndpointFromAgent(event, result, mapped_keys)
-    local ep_uid = getEitherValue(event, "id.resp_ep_uid", "resp_ep_uid")
-    if ep_uid ~= nil and not isPlaceholder(ep_uid) then
-        setNestedField(result, "dst_endpoint.uid", ep_uid)
-    end
-    mapped_keys["id.resp_ep_uid"] = true
-    mapped_keys["resp_ep_uid"] = true
-    return ep_uid
+local function enrichDstEndpointFromAgent(event, result, mapped_keys, observables)
+    return enrichEndpointFromAgent(event, result, mapped_keys, "resp", observables)
 end
 
+-- Run on every result after its handler: map Endpoint Enrichment fields for
+-- log types whose handler doesn't (rdp, ssh, smb, ftp, notice, ...), and drop
+-- the mapped ones from unmapped. Repeating it for handlers that already
+-- called the helpers sets the same values again.
+local function applyEndpointEnrichment(event, result)
+    if type(result) ~= "table" or type(event) ~= "table" then return end
+    local mk = {}
+    enrichEndpointFromAgent(event, result, mk, "orig", nil)
+    enrichEndpointFromAgent(event, result, mk, "resp", nil)
+    if type(result.unmapped) == "table" then
+        for k in pairs(mk) do result.unmapped[k] = nil end
+        if next(result.unmapped) == nil then result.unmapped = nil end
+    end
+end
+
+-- Run on every result after its handler: src/dst_endpoint.name always
+-- equals the final hostname (Endpoint Enrichment name, or the DNS PTR
+-- fallback), and the flat endpoint.name follows the originator whenever
+-- Endpoint Enrichment data set the other flat endpoint.* fields.
+local function syncEndpointNames(result)
+    if type(result) ~= "table" then return end
+    for _, prefix in ipairs({"src_endpoint", "dst_endpoint"}) do
+        local h = getNestedField(result, prefix .. ".hostname")
+        local n = getNestedField(result, prefix .. ".name")
+        if type(h) == "string" and not isPlaceholder(h) then
+            setNestedField(result, prefix .. ".name", h)
+        elseif type(n) == "string" and not isPlaceholder(n) then
+            setNestedField(result, prefix .. ".hostname", n)
+        end
+    end
+    local src_host = getNestedField(result, "src_endpoint.hostname")
+    local flat = result.endpoint
+    if src_host ~= nil and src_host ~= "" and (result.agent ~= nil or (type(flat) == "table" and next(flat) ~= nil)) then
+        setNestedField(result, "endpoint.name", src_host)
+    end
+end
 
 -- =========================================================
 -- MODULE-SCOPE MAPPING TABLES
@@ -883,7 +968,7 @@ local function processConnEvents(event)
     mapped_keys["_write_ts"] = true
     mapped_keys["duration"] = true
 
-    -- service 
+    -- service
     local svc = getValue(event, "service")
     if svc ~= nil and svc ~= "" then setNestedField(result, "app_protocol_name", svc) end
     mapped_keys["service"] = true
@@ -965,11 +1050,11 @@ local function processConnEvents(event)
     -- Resolved hostnames
     local orig_names = getValue(event, "id.orig_h_name.vals")
     if type(orig_names) == "table" and orig_names[1] ~= nil and orig_names[1] ~= "" then
-        setNestedField(result, "src_endpoint.hostname", orig_names[1])
+        if getNestedField(result, "src_endpoint.hostname") == nil then setNestedField(result, "src_endpoint.hostname", orig_names[1]) end
     end
     local resp_names = getValue(event, "id.resp_h_name.vals")
     if type(resp_names) == "table" and resp_names[1] ~= nil and resp_names[1] ~= "" then
-        setNestedField(result, "dst_endpoint.hostname", resp_names[1])
+        if getNestedField(result, "dst_endpoint.hostname") == nil then setNestedField(result, "dst_endpoint.hostname", resp_names[1]) end
     end
     mapped_keys["id.orig_h_name.vals"] = true
     mapped_keys["id.resp_h_name.vals"] = true
@@ -1053,7 +1138,7 @@ local function processConnAggEvents(event)
     mapped_keys["_write_ts"] = true
     mapped_keys["duration"] = true
 
-    -- service 
+    -- service
     local svc = getValue(event, "service")
     if svc ~= nil and svc ~= "" then setNestedField(result, "app_protocol_name", svc) end
     mapped_keys["service"] = true
@@ -1269,11 +1354,11 @@ local function processConnLongEvents(event)
 
     local orig_names = getValue(event, "id.orig_h_name.vals")
     if type(orig_names) == "table" and orig_names[1] ~= nil and orig_names[1] ~= "" then
-        setNestedField(result, "src_endpoint.hostname", orig_names[1])
+        if getNestedField(result, "src_endpoint.hostname") == nil then setNestedField(result, "src_endpoint.hostname", orig_names[1]) end
     end
     local resp_names = getValue(event, "id.resp_h_name.vals")
     if type(resp_names) == "table" and resp_names[1] ~= nil and resp_names[1] ~= "" then
-        setNestedField(result, "dst_endpoint.hostname", resp_names[1])
+        if getNestedField(result, "dst_endpoint.hostname") == nil then setNestedField(result, "dst_endpoint.hostname", resp_names[1]) end
     end
     mapped_keys["id.orig_h_name.vals"] = true
     mapped_keys["id.resp_h_name.vals"] = true
@@ -1427,11 +1512,11 @@ local function processConnRedEvents(event)
 
     local orig_names = getValue(event, "id.orig_h_name.vals")
     if type(orig_names) == "table" and orig_names[1] ~= nil and orig_names[1] ~= "" then
-        setNestedField(result, "src_endpoint.hostname", orig_names[1])
+        if getNestedField(result, "src_endpoint.hostname") == nil then setNestedField(result, "src_endpoint.hostname", orig_names[1]) end
     end
     local resp_names = getValue(event, "id.resp_h_name.vals")
     if type(resp_names) == "table" and resp_names[1] ~= nil and resp_names[1] ~= "" then
-        setNestedField(result, "dst_endpoint.hostname", resp_names[1])
+        if getNestedField(result, "dst_endpoint.hostname") == nil then setNestedField(result, "dst_endpoint.hostname", resp_names[1]) end
     end
     mapped_keys["id.orig_h_name.vals"] = true
     mapped_keys["id.resp_h_name.vals"] = true
@@ -1544,12 +1629,12 @@ local function dnsBuildAnswers(event, result, src_field, ttl_field)
     if type(answers_raw) ~= "table" or #answers_raw == 0 then return end
     local ttls = ttl_field and getValue(event, ttl_field)
     if type(ttls) ~= "table" then ttls = {} end
-    local answers = {}
+        local answers = {}
     for i, v in ipairs(answers_raw) do
-        if v ~= nil and v ~= "" then
+            if v ~= nil and v ~= "" then
             answers[#answers + 1] = { rdata = tostring(v), ttl = ttls[i] }
+            end
         end
-    end
     if #answers > 0 then result.answers = jsonEncode(answers) end
 end
 
@@ -1823,15 +1908,16 @@ local function processDnsAggEvents(event)
     -- Raw event
     setNestedField(result, "unmapped.raw_message", jsonEncode(event))
 
-    -- Endpoint/agent identity 
+    -- Endpoint/agent identity
     enrichSrcEndpointFromAgent(event, result, mapped_keys, nil)
+    enrichDstEndpointFromAgent(event, result, mapped_keys)
 
     -- one-line summary.
     setNestedField(result, "message",
         "dns_agg " .. (getNestedField(result, "query.hostname") or "?") .. " -> "
         .. (getNestedField(result, "rcode") or "?"))
 
-    
+
     local observables = {}
     -- observables
     addObservables(observables, "query.hostname", "Hostname", 1, getNestedField(result, "query.hostname"))
@@ -2166,6 +2252,7 @@ local function processFilesEvents(event)
 
     -- Endpoint/agent identity
     enrichSrcEndpointFromAgent(event, result, mapped_keys, nil)
+    enrichDstEndpointFromAgent(event, result, mapped_keys)
 
     -- one-line summary
     local source_val = getValue(event, "source")
@@ -2284,6 +2371,7 @@ local function processFilesAggEvents(event)
 
     -- Endpoint/agent identity
     enrichSrcEndpointFromAgent(event, result, mapped_keys, nil)
+    enrichDstEndpointFromAgent(event, result, mapped_keys)
 
     -- one-line summary
     local source_val = getValue(event, "source")
@@ -2404,6 +2492,7 @@ local function processFilesRedEvents(event)
 
     -- Endpoint/agent identity
     enrichSrcEndpointFromAgent(event, result, mapped_keys, nil)
+    enrichDstEndpointFromAgent(event, result, mapped_keys)
 
     -- one-line summary
     local source_val = getValue(event, "source")
@@ -2765,6 +2854,7 @@ local function processHttpEvents(event)
 
     -- Endpoint/agent identity
     enrichSrcEndpointFromAgent(event, result, mapped_keys, nil)
+    enrichDstEndpointFromAgent(event, result, mapped_keys)
 
     -- one-line summary
     setNestedField(result, "message",
@@ -3054,6 +3144,7 @@ local function processHttpAggEvents(event)
 
     -- Endpoint/agent identity
     enrichSrcEndpointFromAgent(event, result, mapped_keys, nil)
+    enrichDstEndpointFromAgent(event, result, mapped_keys)
 
     -- one-line summary
     setNestedField(result, "message",
@@ -3226,6 +3317,7 @@ local function processHttpRedEvents(event)
 
     -- Endpoint/agent identity
     enrichSrcEndpointFromAgent(event, result, mapped_keys, nil)
+    enrichDstEndpointFromAgent(event, result, mapped_keys)
 
     -- one-line summary
     setNestedField(result, "message",
@@ -3670,6 +3762,7 @@ local function processKerberosEvents(event)
 
     -- Endpoint/agent identity
     enrichSrcEndpointFromAgent(event, result, mapped_keys, nil)
+    enrichDstEndpointFromAgent(event, result, mapped_keys)
 
     -- one-line summary
     setNestedField(result, "message",
@@ -3982,8 +4075,8 @@ local function processRdpEvents(event)
     if client_name ~= nil and client_name ~= "" then
         setNestedField(result, "src_endpoint.name", client_name)
     end
-    mapped_keys["client_name"] = true
-    
+    -- client_name stays in unmapped too: src_endpoint.name follows the hostname when there is one
+
     local cookie = getValue(event, "cookie")
     if cookie ~= nil and cookie ~= "" then
         setNestedField(result, "identifier_cookie", cookie)
@@ -4648,6 +4741,7 @@ local function processSslEvents(event)
 
     -- Endpoint/agent identity
     enrichSrcEndpointFromAgent(event, result, mapped_keys, nil)
+    enrichDstEndpointFromAgent(event, result, mapped_keys)
 
     -- one-line summary
     setNestedField(result, "message",
@@ -4797,6 +4891,7 @@ local function processSslAggEvents(event)
 
     -- Endpoint/agent identity
     enrichSrcEndpointFromAgent(event, result, mapped_keys, nil)
+    enrichDstEndpointFromAgent(event, result, mapped_keys)
 
     -- one-line summary
     setNestedField(result, "message",
@@ -4958,6 +5053,7 @@ local function processSslRedEvents(event)
 
     -- Endpoint/agent identity
     enrichSrcEndpointFromAgent(event, result, mapped_keys, nil)
+    enrichDstEndpointFromAgent(event, result, mapped_keys)
 
     -- one-line summary
     setNestedField(result, "message",
@@ -5057,6 +5153,11 @@ local function processSuricataCorelightEvents(event)
     setNestedField(result, "severity", SURI_SEV_NAMES[sev_id_s + 1] or "Unknown")
     -- mapped_keys["alert.severity"] = true -> Here, we are not marking it as true because we need it for dashboard visualization
 
+    -- alert.metadata[] -> JSON string at unmapped.alert.metadata. Left as an
+    -- array, the field can't be searched (contains/matches), so dashboards
+    -- couldn't find keys such as cve, signature_severity or mitre_technique_id.
+    addArrayFieldUnmapped(event, result, mapped_keys, "alert.metadata")
+
     -- alert.action -> allow/deny verdict + status_id
     local alert_action = getNestedField(event, "alert.action")
     local action_info = SURI_ACTION_MAP[tostring(alert_action or ""):lower()] or { action_id = 0, action = "Unknown", status_id = 0 }
@@ -5108,6 +5209,7 @@ local function processSuricataCorelightEvents(event)
 
     -- Endpoint/agent identity
     enrichSrcEndpointFromAgent(event, result, mapped_keys, nil)
+    enrichDstEndpointFromAgent(event, result, mapped_keys)
 
     -- observables
     local obs = {}
@@ -5593,7 +5695,7 @@ local function processX509Events(event)
 
     -- certificate.issuer -> tls.certificate.issuer
     local issuer  = getNestedField(event, "certificate.issuer")
-    if issuer ~= nil and not isPlaceholder(issuer) then setNestedField(result, "tls.certificate.issuer", issuer) end        
+    if issuer ~= nil and not isPlaceholder(issuer) then setNestedField(result, "tls.certificate.issuer", issuer) end
     mapped_keys["certificate.issuer"] = true
 
     -- certificate.serial -> tls.certificate.serial_number
@@ -6246,12 +6348,12 @@ local function processUnknownEvents(event)
     -- resolved hostnames
     local orig_names = getValue(event, "id.orig_h_name.vals")
     if type(orig_names) == "table" and orig_names[1] ~= nil and orig_names[1] ~= "" then
-        setNestedField(result, "src_endpoint.hostname", orig_names[1])
+        if getNestedField(result, "src_endpoint.hostname") == nil then setNestedField(result, "src_endpoint.hostname", orig_names[1]) end
         mapped_keys["id.orig_h_name.vals"] = true
     end
     local resp_names = getValue(event, "id.resp_h_name.vals")
     if type(resp_names) == "table" and resp_names[1] ~= nil and resp_names[1] ~= "" then
-        setNestedField(result, "dst_endpoint.hostname", resp_names[1])
+        if getNestedField(result, "dst_endpoint.hostname") == nil then setNestedField(result, "dst_endpoint.hostname", resp_names[1]) end
         mapped_keys["id.resp_h_name.vals"] = true
     end
 
@@ -6460,5 +6562,7 @@ function processEvent(event)
     if result == nil then
         result = processUnknownEvents(event)
     end
+    applyEndpointEnrichment(event, result)
+    syncEndpointNames(result)
     return result
 end
