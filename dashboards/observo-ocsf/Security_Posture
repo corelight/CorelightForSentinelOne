@@ -1,0 +1,910 @@
+{
+  duration: "24h",
+  description: "Overall security posture of your network as observed by Corelight sensors.",
+  filters : [
+    {
+      facet: "metadata.log_provider",
+      name: "Sensor"
+    }
+  ],
+  graphs : [
+    {
+      graphStyle: "markdown",
+      title: "Encrypted Traffic Hygiene",
+      layout: {
+  h: 5,
+  w: 44,
+  x: 0,
+  y: 71
+},
+      markdown: ""
+    },
+    {
+      graphStyle: "number",
+      query: "| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl' AND unmapped.validation_status = 'self signed certificate' AND tls.sni=* | columns connection_info.uid, tls.sni),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' AND unmapped.local_resp = true | columns connection_info.uid) on connection_info.uid\n| group estimate_distinct(tls.sni)",
+      title: "Self Signed Certs",
+      layout: {
+  h: 6,
+  w: 12,
+  x: 0,
+  y: 76
+},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'x509' AND unmapped.certificate.key_length < 2048\n| group estimate_distinct(tls.certificate.fingerprints\\[0\\].value)",
+      title: "Certs w/Low Keys",
+      layout: {
+  h: 6,
+  w: 12,
+  x: 12,
+  y: 76
+},
+      sparklineConfig: {enabled: false},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'x509'\n| columns tls.certificate.fingerprints\\[0\\].value, not_valid_after_epoch = tls.certificate.expiration_time*1000000,  current_time_epoch = now()\n| let days_to_expire = ((not_valid_after_epoch - current_time_epoch) / (86400 * 1000 * 1000 * 1000))\n| filter days_to_expire > 0 AND days_to_expire <= 15 \n| group estimate_distinct(tls.certificate.fingerprints\\[0\\].value)",
+      title: "Expiring Certs",
+      layout: {
+  h: 6,
+  w: 12,
+  x: 24,
+  y: 76
+},
+      sparklineConfig: {enabled: false},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      graphStyle: "stacked",
+      lineSmoothing: "straightLines",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl'\n| group \"count\"=count() by timestamp=timebucket(time, 'auto')",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Encrypted Traffic Over Time",
+      yScale: "linear",
+      layout: {
+  h: 11,
+  w: 60,
+  x: 0,
+  y: 93
+}
+    },
+    {
+      graphStyle: "pie",
+      maxPieSlices: 10,
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl'\n| columns version_status = ( tls.version==\"TLSv13\") ? \"Most Secure\" :  (tls.version==\"TLSv12\") ? \"Secure\" : (tls.version==\"DTLSv12\") ? \"Secure\" : (tls.version==\"unknown-64282\") ? \"Unknown\" :  \"Old Version\" \n| group count() by version_status",
+      title: " TLS Versions",
+      layout: {
+  h: 17,
+  w: 24,
+  x: 36,
+  y: 76
+}
+    },
+    {
+      graphStyle: "stacked_bar",
+      query: "| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl' | columns connection_info.uid, version_status = (tls.version==\"TLSv13\") ? \"Most Secure\" :  (tls.version==\"TLSv12\") ? \"Secure\" : (tls.version==\"DTLSv12\") ? \"Secure\" : (tls.version==\"unknown-64282\") ? \"Unknown\" :  \"Old Version\"),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' AND unmapped.local_resp = true | columns connection_info.uid, unmapped.local_resp) on connection_info.uid\n| group \"count\"=count() by version_status\n| sort -count",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Internal TLS Versions Profile ",
+      xAxis: "grouped_data",
+      yScale: "linear",
+      layout: {
+  h: 11,
+  w: 36,
+  x: 0,
+  y: 82
+},
+      barWidth: "auto"
+    },
+    {
+      graphStyle: "markdown",
+      title: "Unencrypted Traffic Hygiene",
+      layout: {
+  h: 5,
+  w: 44,
+  x: 0,
+  y: 104
+}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'etc_viz' AND (unmapped.viz_stat = \"C\" OR unmapped.viz_stat = \"Cc\" OR unmapped.viz_stat = \"C!\" OR unmapped.viz_stat = \"cc\")\n| group count=count() by connection_info.uid, dst_endpoint.ip, dst_endpoint.port\n| group sum(count)",
+      title: "Unencrypted Connections",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 0,
+  y: 109
+}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND (metadata.log_name = 'smb_mapping' OR metadata.log_name = 'smb_files')\n| let smb_version = (dst_endpoint.port==139) ? \"SMBv1\" :  (dst_endpoint.port==445) ? \"SMBv2_or_SMBv3\" :  \"unknown\"\n| filter smb_version = \"SMBv1\"\n| group count() ",
+      title: "SMB v1 Connections",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 15,
+  y: 109
+}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' AND dst_endpoint.port = 23\n| group count()",
+      title: "Telnet Sessions",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 30,
+  y: 109
+}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ftp'\n| group estimate_distinct(connection_info.uid)",
+      title: "FTP Sessions",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 45,
+  y: 109
+}
+    },
+    {
+      graphStyle: "markdown",
+      title: "DNS Hygiene",
+      layout: {
+  h: 5,
+  w: 44,
+  x: 0,
+  y: 128
+}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns' AND (status_detail = \"SERVFAIL\" OR status_detail = \"REFUSED\" OR status_detail = \"FORMERR\" OR status_detail = \"NOTIMP\" OR status_detail = \"NOTAUTH\")\n| group \"dns_fails\"=count(status_detail)",
+      title: "Failed DNS Queries",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 0,
+  y: 133
+}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns' AND (query.type = \"AXFR\" OR query.type = \"IXFR\" OR query.type = \"*\" OR query.type = \"TXT\")\n| group count()",
+      title: "Unusual Qtypes",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 15,
+  y: 133
+},
+      sparklineConfig: {enabled: false},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns' AND (status_detail = \"NXDOMAIN\" OR status_detail = \"NOERROR\")\n| group count()",
+      title: "NXDOMAIN Responses",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 30,
+  y: 133
+}
+    },
+    {
+      graphStyle: "number",
+      query: "| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns' AND dst_endpoint.ip = * AND (dst_endpoint.port = 53 OR dst_endpoint.port = 5353) | columns connection_info.uid, dst_endpoint.ip),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' AND unmapped.local_resp = true | columns connection_info.uid, unmapped.local_resp) on connection_info.uid\n| group estimate_distinct(dst_endpoint.ip)",
+      title: "Internal DNS Servers",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 45,
+  y: 133
+},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      graphStyle: "stacked_bar",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns'\n| let Country=geo_ip_country(dst_endpoint.ip)\n| filter Country = *\n| group count=count() by Country\n| sort -count",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Geolocation of DNS Responses",
+      xAxis: "grouped_data",
+      yScale: "linear",
+      layout: {
+  h: 13,
+  w: 60,
+  x: 0,
+  y: 139
+},
+      barWidth: "auto"
+    },
+    {
+      graphStyle: "markdown",
+      title: "Remote Management Hygiene",
+      layout: {
+  h: 5,
+  w: 44,
+  x: 0,
+  y: 152
+}
+    },
+    {
+      graphStyle: "stacked_bar",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'vpn'\n| let Country=geo_ip_country(dst_endpoint.ip)\n| filter Country = *\n| group count=estimate_distinct(dst_endpoint.ip), percentage=percent_of_total(estimate_distinct(dst_endpoint.ip)) by Country\n| sort -count\n| limit 10",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Top VPN destinations by Country",
+      xAxis: "grouped_data",
+      yScale: "logarithmic",
+      layout: {
+  h: 12,
+  w: 30,
+  x: 0,
+  y: 157
+},
+      barWidth: "auto"
+    },
+    {
+      graphStyle: "line",
+      lineSmoothing: "straightLines",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'rdp' AND status_id = *\n| let auth_success= (status_id=1) ? \"true\" : (status_id=2) ? \"false\" : \"unknown\"\n| let auth_result = (auth_success=\"true\") ? \"Success\" : (auth_success=\"false\") ? \"Failure\" : \"Unknown\"\n| group \"Success\"=count(auth_result = \"Success\"), \"Failure\"=count(auth_result = \"Failure\") by timebucket(time, 'auto')",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "RDP Authentication Attempts",
+      yScale: "linear",
+      layout: {
+  h: 12,
+  w: 60,
+  x: 0,
+  y: 169
+}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'suricata_corelight'\n| group count()",
+      title: "Suricata Alerts",
+      layout: {
+  h: 6,
+  w: 12,
+  x: 0,
+  y: 20
+},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      description: "All Suricata Alerts"
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'suricata_corelight'\n| group estimate_distinct(src_endpoint.ip)",
+      title: "Unique Source IPs",
+      layout: {
+  h: 6,
+  w: 12,
+  x: 12,
+  y: 20
+},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      description: ""
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'suricata_corelight'\n| group estimate_distinct(dst_endpoint.ip)",
+      title: "Unique Dest. IPs",
+      layout: {
+  h: 6,
+  w: 12,
+  x: 24,
+  y: 20
+},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      description: ""
+    },
+    {
+      graphStyle: "number",
+      layout: {
+  h: 6,
+  w: 12,
+  x: 0,
+  y: 37
+},
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'notice' AND !(unmapped.note matches '^Intel.*') AND evidences\\[0\\].src_endpoint.ip = *\n| group count()",
+      title: "Notices",
+      description: "Messages Excluding Intel",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      sparklineConfig: {enabled: false}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'notice' AND !(unmapped.note matches '^Intel.*') AND evidences\\[0\\].src_endpoint.ip=* \n| parse \"$attack_type{regex=^(\\\\S+)}$\" from unmapped.note \n| let ATTACK_Types = attack_type matches:matchcase \"^ATTACK::.*\"\n| group ATTACK_Types=count(ATTACK_Types)",
+      title: "Attack Count",
+      layout: {
+  h: 6,
+  w: 12,
+  x: 12,
+  y: 37
+},
+      sparklineConfig: {enabled: false},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'notice' AND (unmapped.note = 'SSL::Certificate_Expired' OR unmapped.note = 'SSL::Invalid_Server_Cert' OR unmapped.note = 'SSL::Old_Version')\n| group \"SSL_issues_count\"=count()",
+      title: "SSL Certs. Issue",
+      layout: {
+  h: 6,
+  w: 12,
+  x: 24,
+  y: 37
+},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'notice' AND unmapped.note = 'MeterpreterDetection::Meterpreter_Detected'\n| group \"Meterpreter_Count\"=count()",
+      title: "Meterpreter Count",
+      layout: {
+  h: 6,
+  w: 12,
+  x: 36,
+  y: 37
+}
+    },
+    {
+      graphStyle: "stacked",
+      lineSmoothing: "straightLines",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'notice' AND !(unmapped.note matches '^Intel.*')\n| group \"count\"=count() by timestamp=timebucket(time, 'auto')",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Notices Over Time",
+      yScale: "linear",
+      layout: {
+  h: 11,
+  w: 60,
+  x: 0,
+  y: 43
+},
+      description: ""
+    },
+    {
+      graphStyle: "number",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 0,
+  y: 54
+},
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'intel'\n| group \"Intel_Count\"=count()",
+      title: "Threat Intel",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      description: "Intel Indicators"
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'notice'\n| group \"Unique_Note\"=estimate_distinct(unmapped.note)",
+      title: "Unique Note Count",
+      layout: {
+  h: 6,
+  w: 12,
+  x: 48,
+  y: 37
+},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'intel'\n| group \"UniqueIndicators\"=estimate_distinct(osint\\[0\\].value)",
+      title: "Unique Indicators",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 15,
+  y: 54
+},
+      sparklineConfig: {enabled: false},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      graphStyle: "stacked",
+      lineSmoothing: "straightLines",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'suricata_corelight'\n| group \"count\"=count() by timestamp = timebucket(time, 'auto')",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Suricata Alerts Over Time",
+      layout: {
+  h: 11,
+  w: 60,
+  x: 0,
+  y: 26
+},
+      description: ""
+    },
+    {
+      graphStyle: "stacked",
+      layout: {
+  h: 11,
+  w: 60,
+  x: 0,
+  y: 60
+},
+      lineSmoothing: "straightLines",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'intel'\n| group \"intelalerts\"=count() by timestamp=timebucket(time, 'auto')",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Intel Alerts Over Time",
+      yScale: "linear"
+    },
+    {
+      graphStyle: "number",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 30,
+  y: 54
+},
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'intel'\n| group \"TotalAlerts\"=count(), \"UniqueIndicators\"=estimate_distinct(osint\\[0\\].value)\n| columns AvgAlertsPerIndicator=(TotalAlerts / UniqueIndicators)",
+      title: "Avg Alerts Per Indicator",
+      sparklineConfig: {enabled: false},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      graphStyle: "number",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 45,
+  y: 54
+},
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'intel'\n| group \"TotalAlerts\"=count(), \"UniqueSourceIPs\"=estimate_distinct(src_endpoint.ip)\n| columns AvgAlertsPerSourceIP=(TotalAlerts / UniqueSourceIPs)",
+      title: "Avg Alerts Per Source IP",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      sparklineConfig: {enabled: false}
+    },
+    {
+      graphStyle: "stacked",
+      lineSmoothing: "straightLines",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name matches '^conn.*' AND app_protocol_name=*\n| let is_encrypted = (app_protocol_name matches:matchcase \"(^|,)(ssl|dtls|quic|ssh|spicy_ipsec_ike_udp|spicy_ipsec_udp)(,|$)\" || app_protocol_name matches:matchcase \"^(krb|krb_tcp)(,(krb|krb_tcp))*$\") ? 1 : 0\n| filter is_encrypted == 0\n| group \"Unencrypted Traffic Volume\"=count() by timestamp=timebucket(time, 'auto'), app_protocol_name\n| transpose app_protocol_name on timestamp",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Top Unencrypted Protocols Used",
+      yScale: "linear",
+      layout: {
+  h: 13,
+  i: "36",
+  minH: 3,
+  minW: 6,
+  w: 60,
+  x: 0,
+  y: 115
+}
+    },
+    {
+      graphStyle: "line",
+      lineSmoothing: "straightLines",
+      query: "| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'vpn' | columns connection_info.uid, timestamp=time),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' AND unmapped.local_resp = false | columns connection_info.uid, unmapped.local_resp) on connection_info.uid\n| group \"count\"=count() by time=timebucket()",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Outbound VPN Connections",
+      yScale: "linear",
+      layout: {
+  h: 12,
+  w: 30,
+  x: 30,
+  y: 157
+}
+    },
+    {
+      description: "Secure Channel Insights Statistics.",
+      graphStyle: "markdown",
+      layout: {
+  h: 5,
+  w: 16,
+  x: 44,
+  y: 104
+},
+      markdown: "[**More Info**](/dashboards/Data%20Insights?activeTab=Secure+Channel+Insights)",
+      title: "Secure Channel Insights."
+    },
+    {
+      description: "Name Resolution Insights Statistics.",
+      graphStyle: "markdown",
+      layout: {
+  h: 5,
+  w: 16,
+  x: 44,
+  y: 128
+},
+      markdown: "[**More Info**](/dashboards/Data%20Insights?activeTab=Name+Resolution+Insights)",
+      title: "Name Resolution Insights."
+    },
+    {
+      description: "Remote Activity Insights Statistics.",
+      graphStyle: "markdown",
+      layout: {
+  h: 5,
+  w: 16,
+  x: 44,
+  y: 152
+},
+      markdown: "[**More Info**](/dashboards/Data%20Insights?activeTab=Remote+Activity+Insights)",
+      title: "Remote Activity Insights."
+    },
+    {
+      graphStyle: "markdown",
+      layout: {
+  h: 3,
+  w: 60,
+  x: 0,
+  y: 0
+},
+      markdown: "",
+      title: "Alerts Insights"
+    },
+    {
+      description: "Secure Channel Insights Statistics.",
+      graphStyle: "markdown",
+      layout: {
+  h: 5,
+  w: 16,
+  x: 44,
+  y: 71
+},
+      markdown: "[**More Info**](/dashboards/Data%20Insights?activeTab=Secure+Channel+Insights)",
+      title: "Secure Channel Insights."
+    },
+    {
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'suricata_corelight'\n| group estimate_distinct(finding_info.uid)",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Unique Signatures",
+      graphStyle: "number",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      layout: {
+  h: 6,
+  w: 12,
+  x: 36,
+  y: 20
+},
+      description: ""
+    },
+    {
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'suricata_corelight' dataSource.category = 'security'\n| group count()",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Suricata Aggregations",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 0,
+  y: 3
+},
+      graphStyle: "number",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      query: "metadata.product.vendor_name='Corelight' AND metadata.log_name = 'suricata_corelight'\n| columns uid=connection_info.uid, signature_id=string(finding_info.uid)\n| lookup sid, impact_score, technique_number from corelight_alert_aggregations_enrichment.csv by sid=signature_id\n| filter sid=* sid!='' number(impact_score) > 3\n| group estimate_distinct(technique_number)",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "MITRE Techniques",
+      graphStyle: "number",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 15,
+  y: 3
+},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      query: "metadata.product.vendor_name='Corelight' AND metadata.log_name = 'suricata_corelight'\n| columns uid=connection_info.uid, signature_id=string(finding_info.uid)\n| lookup sid, impact_score from corelight_alert_aggregations_enrichment.csv by sid=signature_id\n| filter sid=* sid!='' number(impact_score) > 3\n| group max(number(impact_score))",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Highest Score",
+      graphStyle: "number",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 30,
+  y: 3
+},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      query: "metadata.product.vendor_name='Corelight' AND metadata.log_name = 'suricata_corelight'\n| columns uid=connection_info.uid, signature_id=string(finding_info.uid)\n| lookup sid, impact_score, cve_number from corelight_alert_aggregations_enrichment.csv by sid=signature_id\n| filter sid=* sid!='' cve_number=* cve_number != '' number(impact_score) > 3\n| group count() by uid\n| group count()",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "With CVEs",
+      graphStyle: "number",
+      layout: {
+  h: 6,
+  w: 15,
+  x: 45,
+  y: 3
+},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      query: "|join (\nmetadata.product.vendor_name='Corelight' AND metadata.log_name = 'suricata_corelight'\n| columns uid=connection_info.uid, signature_id=string(finding_info.uid)\n| lookup sid, impact_score from corelight_alert_aggregations_enrichment.csv by sid=signature_id\n| filter sid=* sid!='' number(impact_score) > 3\n| group count() by uid\n| columns uid),\n(metadata.product.vendor_name='Corelight' AND metadata.log_name = 'conn'  AND unmapped.local_resp=true  | columns uid = connection_info.uid) on uid \n| group count()",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Int. Hosts Affected",
+      graphStyle: "number",
+      layout: {
+  h: 6,
+  w: 12,
+  x: 48,
+  y: 20
+},
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      }
+    },
+    {
+      graphStyle: "line",
+      lineSmoothing: "straightLines",
+      query: "metadata.product.vendor_name='Corelight' AND metadata.log_name = 'suricata_corelight'\n| columns uid=connection_info.uid, signature_id=string(finding_info.uid), time=time\n| lookup sid, impact_score from corelight_alert_aggregations_enrichment.csv by sid=signature_id\n| filter sid=* sid!='' number(impact_score) > 3\n| group sids_sorted=array_agg_distinct(number(signature_id)).sort(), timestamp=array_agg_distinct(time).sort_desc().get(0) by uid   \n| let did = sids_sorted  \n| group \"Detections\"=estimate_distinct(did) by timebucket()",
+      teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+      title: "Detections Over Time",
+      yScale: "linear",
+      plotNulls: "gaps",
+      layout: {
+  h: 11,
+  w: 60,
+  x: 0,
+  y: 9
+}
+    }
+  ],
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}},
+  options: {layout: {locked: 0}},
+  options: {layout: {locked: 1}}
+}
