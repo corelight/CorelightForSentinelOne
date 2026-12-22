@@ -657,7 +657,7 @@ filters: [
 }
         }, {
           graphStyle: "",
-          query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'suricata_corelight'\n| let severity = (alert.severity = 0) ? \"informational\" : (alert.severity = 1) ? \"critical\" : (alert.severity = 2) ? \"medium\" : \"low\"\n| columns \"Time\"=strftime(timestamp, \"%Y-%m-%d %H:%M:%S\"), \"Source IP\" = src_endpoint.ip, \"Destination IP\" = dst_endpoint.ip, \"Destination Port\" = dst_endpoint.port, \"Service\"=service, \"Severity\"=severity, \"Signature\" = alert.signature, \"Signature ID\" = alert.signature_id, \"UID\" = uid, \"Raw Logs\"=message\n| sort -Time\n| limit 100000"
+          query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'suricata_corelight'\n| let severity = (alert.severity = 0) ? \"informational\" : (alert.severity = 1) ? \"critical\" : (alert.severity = 2) ? \"medium\" : \"low\"\n| columns \"Time\"=strftime(timestamp, \"%Y-%m-%d %H:%M:%S\"), \"Source IP\" = src_endpoint.ip, \"Destination IP\" = dst_endpoint.ip, \"Destination Port\" = dst_endpoint.port, \"Service\"=service, \"Severity\"=severity, \"Signature\" = alert.signature, \"Signature ID\" = alert.signature_id, \"UID\" = uid, \"Raw Logs\"=message\n| sort -Time\n| limit 100000",
           showBarsColumn: "false",
           title: "Log Details",
           layout: {

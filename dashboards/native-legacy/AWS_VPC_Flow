@@ -370,7 +370,7 @@ filters: [
                 {
     facet: "resp_inst.org_id",
     name: "Destination AWS Organization ID"
-                }
+                },
                 {
     name: "Direction",
     values: [
@@ -678,7 +678,7 @@ filters: [
   {
     facet: "resp_inst.org_id",
     name: "Destination AWS Organization ID"
-  }
+  },
   {
     name: "Direction",
     values: [
