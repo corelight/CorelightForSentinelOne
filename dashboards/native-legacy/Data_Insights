@@ -1,0 +1,1893 @@
+{
+  duration: "24h",
+  description: "Insights into secure channels, name resolution, remote activity, network anomalies and GenAI (AI) usage.",
+  configType: "TABBED",
+  tabs: [{"tabName":"Secure Channel Insights",
+"graphs":[
+  {
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl'\n| let match_cipher=cipher contains ('RC4','DES','3DES','MD5','NULL','EXPORT')\n| filter (match_cipher=true OR cipher=null)\n| group estimate_distinct(cipher)",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Less Secure Ciphers",
+    graphStyle: "number",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    },
+    layout: {
+  h: 8,
+  w: 13,
+  x: 30,
+  y: 5
+}
+  },
+  {
+    query: "| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl' | let match_cipher=cipher contains ('RC4','DES','3DES','MD5','NULL','EXPORT') | filter (match_cipher=true OR cipher=null) | columns uid, \"dest_ip\"=dst_endpoint.ip, time, cipher),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' | let host_type= (local_orig=true) ? \"Internal\" : \"External\", direction= (local_orig=true AND local_resp=false) ? \"Outbound\" : \"Inbound\" | columns uid, host_type, direction) on uid\n| sort time\n| group \"dest_ip\"=last(dest_ip), \"Unique_Conn\"=estimate_distinct(uid), \"Host_Type\"=(array_agg_distinct(host_type)).to_string(), \"Direction\"=(array_agg_distinct(direction)).to_string(), \"Count\"=count() by cipher\n| sort -Unique_Conn\n| sort -Count\n| columns \"Cipher\"=cipher, \"Destination IP\"=dest_ip, \"Unique Connections\"=Unique_Conn, \"Host Type\"=Host_Type, Direction, Count",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Less Secure Ciphers Seen in the Period",
+    graphStyle: "",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 30,
+  y: 13
+}
+  },
+  {
+    query: "| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl' AND src_endpoint.ip=* | columns version, src_endpoint.ip, dst_endpoint.ip, uid),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' | columns uid, local_resp, local_orig) on uid\n| group count=count(), local_resp=(array_agg_distinct(local_resp)).to_string(), local_orig=(array_agg_distinct(local_orig)).to_string(), version=(array_agg_distinct(version)).to_string() by src_ip=src_endpoint.ip, dest_ip=dst_endpoint.ip, uid\n| let version_status = (version = 'TLSv13') ? 'Most Secure (v1.3)' : (version = 'TLSv12') ? 'Secure (v1.2)' : (version = 'DTLSv12') ? 'Secure (v1.2)' : (version = 'unknown-64282') ? 'Unknown' : \"Old Version < (v1.2)\", ip_class = (local_resp=\"true\") ? \"Internal\" : \"External\", src_int = (local_orig=\"true\") ? true : false, dest_int = (local_resp=\"true\") ? true : false, connection_type = (src_int=true AND dest_int=false) ? \"Outbound\" : (src_int=false AND dest_int=true) ? \"Inbound\" : (src_int=true AND dest_int=true) ? \"Internal\" : (src_int=false AND dest_int=false) ? \"EEther\" : \"Unknown\"\n| filter !(version_status matches \".*Secure.*\") connection_type=*\n| group \"Counter\"=estimate_distinct(uid), \"Responder_Location\"=(array_agg_distinct(ip_class)).to_string() by \"Version\"=version, \"Classification\"=version_status, \"Traffic Direction\"=connection_type\n| group sum(Counter)",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Connections using Less Secure TLS Versions (<TLS1.2)",
+    layout: {
+  h: 8,
+  w: 13,
+  x: 0,
+  y: 27
+},
+    graphStyle: "number",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    query: "| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl' AND src_endpoint.ip=* | columns version, src_endpoint.ip, dst_endpoint.ip, uid),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' | columns uid, local_resp, local_orig) on uid\n| group count=count(), local_resp=(array_agg_distinct(local_resp)).to_string(), local_orig=(array_agg_distinct(local_orig)).to_string(), version=(array_agg_distinct(version)).to_string() by src_ip=src_endpoint.ip, dest_ip=dst_endpoint.ip, uid\n| let version_status = (version = 'TLSv13') ? 'Most Secure (v1.3)' : (version = 'TLSv12') ? 'Secure (v1.2)' : (version = 'DTLSv12') ? 'Secure (v1.2)' : (version = 'unknown-64282') ? 'Unknown' : \"Old Version < (v1.2)\", ip_class = (local_resp=\"true\") ? \"Internal\" : \"External\", src_int = (local_orig=\"true\") ? true : false, dest_int = (local_resp=\"true\") ? true : false, connection_type = (src_int=true AND dest_int=false) ? \"Outbound\" : (src_int=false AND dest_int=true) ? \"Inbound\" : (src_int=true AND dest_int=true) ? \"Internal\" : (src_int=false AND dest_int=false) ? \"EEther\" : \"Unknown\"\n| filter connection_type=*\n| group \"Counter\"=estimate_distinct(uid), \"Responder_Location\"=(array_agg_distinct(ip_class)).to_string() by \"Version\"=version, \"Classification\"=version_status, \"Traffic Direction\"=connection_type\n| sort -Counter",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Network Evidence for all TLS Versions Seen",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 35
+},
+    graphStyle: ""
+  },
+  {
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssh'\n| let stoa_inferences=inferences.extract_matches('[A-Z]+'), expanded_inferences= stoa_inferences.expand()\n| filter expanded_inferences in ('KS', 'AUTO')\n| group estimate_distinct(uid)\n",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Interactive Sessions and Keystrokes",
+    graphStyle: "number",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    },
+    layout: {
+  h: 8,
+  w: 13,
+  x: 30,
+  y: 27
+}
+  },
+  {
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssh'\n| let stoa_inferences=inferences.extract_matches('[A-Z]+'), expanded_inferences=stoa_inferences.expand()\n| filter expanded_inferences in ('KS', 'AUTO')\n| lookup Description from ssh_inference_lookup.csv by inferences=expanded_inferences\n| group \"Count\"=count() by \"UID\"=uid, \"Source IP\"=src_endpoint.ip, \"Destination IP\"=dst_endpoint.ip, \"Inference\"=expanded_inferences, Description",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Network Evidence for Interactive Sessions and Keystrokes - SSH Inferences",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 30,
+  y: 35
+},
+    graphStyle: ""
+  },
+  {
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssh'\n| let stoa_inferences=inferences.extract_matches('[a-z]+'), expanded_inferences= stoa_inferences.expand()\n| filter expanded_inferences in ('SFD', 'LFD', 'SFU', 'LFU')\n| group estimate_distinct(uid)\n",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Possible File Uploaded",
+    layout: {
+  h: 8,
+  w: 13,
+  x: 30,
+  y: 49
+},
+    graphStyle: "number"
+  },
+  {
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssh'\n| let stoa_inferences=inferences.extract_matches('[A-Z]+'), expanded_inferences= stoa_inferences.expand()\n| filter expanded_inferences in ('SFD', 'LFD', 'SFU', 'LFU')\n| lookup Description from ssh_inference_lookup.csv by inferences=expanded_inferences\n| group \"Count\"=count() by \"UID\"=uid, \"Source IP\"=src_endpoint.ip, \"Destination IP\"=dst_endpoint.ip, \"Inferences\"=expanded_inferences, Description",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Possible File Transfer",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 30,
+  y: 57
+},
+    graphStyle: ""
+  },
+  {
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssh'\n| let stoa_inferences=inferences.extract_matches('[A-Z]+'), expanded_inferences=stoa_inferences.expand()\n| filter expanded_inferences in ('SC', 'SP', 'SV', 'SA', 'AFR', 'BAN')\n| group \"Count\"=count() by \"UID\"=uid, \"Source IP\"=src_endpoint.ip, \"Destination IP\"=dst_endpoint.ip, \"Inferences\"=expanded_inferences",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "SSH Inferences for Potential Security Risks",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 30,
+  y: 79
+},
+    graphStyle: ""
+  },
+  {
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssh'\n| let stoa_inferences=inferences.extract_matches('[A-Z]+'), expanded_inferences=stoa_inferences.expand()\n| filter expanded_inferences in ('SC', 'SP', 'SV', 'SA', 'AFR', 'BAN')\n| group \"Count\"=count() by uid, \"src_ip\"=src_endpoint.ip, \"dest_ip\"=dst_endpoint.ip, \"Inferences\"=expanded_inferences\n| group count()",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Potential Security Risks",
+    graphStyle: "number",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    },
+    layout: {
+  h: 8,
+  w: 13,
+  x: 30,
+  y: 71
+}
+  },
+  {
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssh'\n| let stoa_inferences=inferences.extract_matches('[A-Z]+'), expanded_inferences= stoa_inferences.expand()\n| filter expanded_inferences in ('PKA', 'AUTO', 'KS', 'CTS')\n| group estimate_distinct(uid)",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Automated SSH Session Indicators",
+    layout: {
+  h: 8,
+  w: 13,
+  x: 0,
+  y: 93
+},
+    graphStyle: "number",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssh'\n| let stoa_inferences=inferences.extract_matches('[A-Z]+'), expanded_inferences=stoa_inferences.expand()\n| filter expanded_inferences in ('PKA', 'AUTO', 'KS', 'CTS')\n| lookup Description from ssh_inference_lookup.csv by inferences=expanded_inferences\n| group \"Source IP\"=(array_agg_distinct(src_endpoint.ip)).to_string(), \"Destination IP\"=(array_agg_distinct(dst_endpoint.ip)).to_string(), \"Inferences\"=(array_agg_distinct(expanded_inferences)).to_string(), \"Description\"=(array_agg_distinct(Description)).to_string(), \"Count\"=count() by uid",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "SSH Session Inferences ",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 101
+},
+    graphStyle: ""
+  },
+  {
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssh'\n| let stoa_inferences=inferences.extract_matches('[A-Z]+'), expanded_inferences= stoa_inferences.expand()\n| filter expanded_inferences in ('ABP', 'RSP', 'RSI', 'RSIA', 'RSL', 'RSK')\n| group estimate_distinct(uid)\n",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Advance Threat Indicators",
+    graphStyle: "number",
+    layout: {
+  h: 8,
+  w: 13,
+  x: 30,
+  y: 93
+},
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssh'\n| let stoa_inferences=inferences.extract_matches('[A-Z]+'), expanded_inferences=stoa_inferences.expand()\n| filter expanded_inferences in ('ABP', 'RSP', 'RSI', 'RSIA', 'RSL', 'RSK')\n| lookup Description from ssh_inference_lookup.csv by inferences=expanded_inferences\n| group \"Count\"=count() by \"UID\"=uid, \"Source IP\"=src_endpoint.ip, \"Destination IP\"=dst_endpoint.ip, \"Inferences\"=expanded_inferences, Description",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "SSH Advance Threat Inferences",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 30,
+  y: 101
+},
+    graphStyle: ""
+  },
+  {
+    query: "| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl' AND validation_status='self signed certificate' | columns \"Subject\"=server_name, \"Destination\"=dst_endpoint.ip, \"Status\"=validation_status, uid),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' AND local_resp=true | let \"Source_Host_Type\"= (local_orig=true) ? \"Internal\" : (local_orig=false) ? \"External\" : \"Undefined\", \"Destination_Host_Type\"= (local_resp=true) ? \"Internal\" : (local_resp=false) ? \"External\" : \"Undefined\", \"Traffic_Direction\"= (Source_Host_Type=\"Internal\" AND Destination_Host_Type=\"External\") ? \"Outbound\" : (Source_Host_Type=\"External\" AND Destination_Host_Type=\"Internal\") ? \"Inbound\" : (Source_Host_Type=\"Internal\" AND Destination_Host_Type=\"Internal\") ? \"East-West\" : (Source_Host_Type=\"External\" AND Destination_Host_Type=\"External\") ? \"Outbound\" : \"Undefined\" | columns Destination_Host_Type, Traffic_Direction, uid) on uid\n| filter Subject=*\n| group \"Status\"=(array_agg_distinct(Status)).to_string(), \"Destination_Host_Type\"=(array_agg_distinct(Destination_Host_Type)).to_string(), \"Traffic_Direction\"=(array_agg_distinct(Traffic_Direction)).to_string() by Subject, Destination\n| group count()",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Self Signed Certs",
+    graphStyle: "number",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    },
+    layout: {
+  h: 8,
+  w: 13,
+  x: 0,
+  y: 49
+}
+  },
+  {
+    query: "| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl' AND validation_status='self signed certificate' | columns \"Subject\"=server_name, \"Destination\"=dst_endpoint.ip, \"Status\"=validation_status, uid),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' AND local_resp=true | let \"Source_Host_Type\"= (local_orig=true) ? \"Internal\" : (local_orig=false) ? \"External\" : \"Undefined\", \"Destination_Host_Type\"= (local_resp=true) ? \"Internal\" : (local_resp=false) ? \"External\" : \"Undefined\", \"Traffic_Direction\"= (Source_Host_Type=\"Internal\" AND Destination_Host_Type=\"External\") ? \"Outbound\" : (Source_Host_Type=\"External\" AND Destination_Host_Type=\"Internal\") ? \"Inbound\" : (Source_Host_Type=\"Internal\" AND Destination_Host_Type=\"Internal\") ? \"East-West\" : (Source_Host_Type=\"External\" AND Destination_Host_Type=\"External\") ? \"Outbound\" : \"Undefined\" | columns Destination_Host_Type, Traffic_Direction, uid) on uid\n| filter Subject=*\n| group \"Status\"=(array_agg_distinct(Status)).to_string(), \"Destination Host Type\"=(array_agg_distinct(Destination_Host_Type)).to_string(), \"Traffic Direction\"=(array_agg_distinct(Traffic_Direction)).to_string() by Subject, Destination",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Network Evidence for Self Signed Internal Certificates",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 57
+},
+    graphStyle: ""
+  },
+  {
+    query: "| join\n(| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'x509' AND certificate.key_length < 2048 | columns match_fingerprint=fingerprint, key_length=certificate.key_length),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl' | let cert_chain_fps = cert_chain_fps.extract_matches('[0-9A-Z]+'), match_fingerprint=cert_chain_fps.expand() | columns uid, match_fingerprint, src_ip=src_endpoint.ip, dest_ip=dst_endpoint.ip, dest_port=dst_endpoint.port, server_name) on match_fingerprint),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' | let \"Host_Type\" = (local_resp=true) ? \"Internal\" : \"External\" | filter Host_Type = \"Internal\" | columns uid, Host_Type) on uid\n| group \"Count\"=count() by \"Server Name\"=server_name, \"Destination IP\"=dest_ip, \"Destination Port\"=dest_port, \"Key Length\"=key_length, \"Host Type\"=Host_Type",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Network Evidence for Weak Key Length Certs",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 13
+},
+    graphStyle: ""
+  },
+  {
+    query: "| join\n(| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'x509' AND certificate.key_length < 2048 | columns match_fingerprint=fingerprint, key_length=certificate.key_length),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl' | let cert_chain_fps = cert_chain_fps.extract_matches('[0-9A-Z]+'), match_fingerprint=cert_chain_fps.expand() | columns uid, match_fingerprint, src_ip=src_endpoint.ip, dest_ip=dst_endpoint.ip, dest_port=dst_endpoint.port, server_name) on match_fingerprint),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' | let \"Host_Type\" = (local_resp=true) ? \"Internal\" : \"External\" | filter Host_Type = \"Internal\" | columns uid, Host_Type) on uid\n| group \"Count\"=count() by \"Server Name\"=server_name, \"Destination IP\"=dest_ip, \"Destination Port\"=dest_port, \"Key Length\"=key_length, \"Host Type\"=Host_Type\n| group count()",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Weak Certs. Used Internally",
+    layout: {
+  h: 8,
+  w: 13,
+  x: 0,
+  y: 5
+},
+    graphStyle: "number",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    query: "| join\n(| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl' | let cert_chain_fps = cert_chain_fps.extract_matches('[0-9A-Z]+'), match_fingerprint=cert_chain_fps.expand() | columns uid, match_fingerprint, dest_ip=dst_endpoint.ip, dest_port=dst_endpoint.port),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'x509' | let not_valid_after_epoch = strptime(certificate.not_valid_after, \"%Y-%m-%dT%H:%M:%S.000000Z\"),  current_time_epoch = now(), days_to_expire = ((not_valid_after_epoch - current_time_epoch) / (86400 * 1000 * 1000 * 1000)) | filter days_to_expire < 30 days_to_expire > 0 | columns not_valid_after=certificate.not_valid_after, match_fingerprint=fingerprint, days_to_expire, subject=certificate.subject) on match_fingerprint),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' AND local_resp=true | columns uid) on uid\n| group Destination_Port=(array_agg_distinct(dest_port)).to_string(), Not_Valid_After=(array_agg_distinct(not_valid_after)).to_string(), Days_to_Expire=(array_agg_distinct(days_to_expire)).to_string() by Subject=subject, Destination_IP=dest_ip\n| sort -Days_to_Expire\n| columns Subject, \"Destination IP\"=Destination_IP, \"Destination Port\"=Destination_Port, \"Not Valid After\"=Not_Valid_After, \"Days to Expire\"=Days_to_Expire",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Network Evidence for Self Signed Internal Certificates",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 79
+},
+    graphStyle: ""
+  },
+  {
+    query: "| join\n(| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'ssl' | let cert_chain_fps = cert_chain_fps.extract_matches('[0-9A-Z]+'), match_fingerprint=cert_chain_fps.expand() | columns uid, match_fingerprint, dest_ip=dst_endpoint.ip, dest_port=dst_endpoint.port),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'x509' | let not_valid_after_epoch = strptime(certificate.not_valid_after, \"%Y-%m-%dT%H:%M:%S.000000Z\"),  current_time_epoch = now(), days_to_expire = ((not_valid_after_epoch - current_time_epoch) / (86400 * 1000 * 1000 * 1000)) | filter days_to_expire < 30 days_to_expire > 0 | columns not_valid_after=certificate.not_valid_after, match_fingerprint=fingerprint, days_to_expire, subject=certificate.subject) on match_fingerprint),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' AND local_resp=true | columns uid) on uid\n| group \"Port\"=(array_agg_distinct(dest_port)).to_string(), \"Not Valid After\"=(array_agg_distinct(not_valid_after)).to_string(), \"Days to Expire\"=(array_agg_distinct(days_to_expire)).to_string() by \"Subject\"=subject, \"Host\"=dest_ip\n| sort -\"Days to Expire\"\n| group count()",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Certificates About to Expire",
+    layout: {
+  h: 8,
+  w: 13,
+  x: 0,
+  y: 71
+},
+    graphStyle: "number",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    graphStyle: "markdown",
+    markdown: "SSL/TLS sessions utilizing weak keys are vulnerable to cryptographic attacks. This traffic may indicate the presence of old and/or unpatched resources on the network. It could also be the result of a successful downgrade attack.",
+    title: " ",
+    layout: {
+  h: 8,
+  w: 17,
+  x: 13,
+  y: 5
+}
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 8,
+  w: 17,
+  x: 43,
+  y: 5
+},
+    markdown: "SSL/TLS sessions utilizing weak cipher suites (eg. RC4) are easily decrypted. This traffic may indicate the presence of old and/or unpatched resources on the network. It could also be the result of a successful downgrade attack.",
+    title: " "
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 8,
+  w: 17,
+  x: 43,
+  y: 27
+},
+    markdown: "Highlight interactive sessions (KS) and automated interactions (AUTO) to understand the nature of SSH traffic \u2014 manual vs. automated.",
+    title: " "
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 8,
+  w: 17,
+  x: 13,
+  y: 27
+},
+    markdown: "Connections employing TLS versions older than 1.2 are recognized as less secure, presenting a higher risk of being compromised. These outdated protocols may indicate legacy systems with configurations that are not aligned with modern security standards.",
+    title: " "
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 8,
+  w: 17,
+  x: 13,
+  y: 49
+},
+    markdown: "This dashboard panel identifies self-signed certificates in use within internal networks, highlighting a key security concern due to their lack of third-party validation. Addressing this issue by transitioning to certificates from trusted authorities enhances network security and trustworthiness.",
+    title: " "
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 8,
+  w: 17,
+  x: 43,
+  y: 49
+},
+    markdown: "This use case tracks SSH file transfer activity (inferences SFD, LFD, SFU, LFU). It uncovers potential data exfiltration by attackers or the introduction of malicious files. Focus on file names, sizes, unusual source IPs, and sensitive destination systems.",
+    title: " "
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 8,
+  w: 17,
+  x: 13,
+  y: 71
+},
+    markdown: "A SSL certificate that is about to expire (default window is 30 days) was observed. Expiration of an SSL certificate may result in unexpected behaviour such as refused network connections or unencrypted network traffic.",
+    title: " "
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 8,
+  w: 17,
+  x: 43,
+  y: 71
+},
+    markdown: "Monitors for signs of scanning (SC, SP, SV, SA), banner messages (BAN), and agent forwarding (AFR) for compliance and security risk identification.",
+    title: " "
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 8,
+  w: 17,
+  x: 13,
+  y: 93
+},
+    markdown: "Tracks automated SSH sessions to enhance security and operational efficiency, highlighting potential risks and compliance issues. It identifies anomalies and unauthorized activities, ensuring that automation tools are used securely and efficiently. This tool is crucial for SOC analysts to monitor for security breaches and optimize system management.",
+    title: " "
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 8,
+  w: 17,
+  x: 43,
+  y: 93
+},
+    markdown: " Helps to identify potential advanced threat indicators such as Client Authentication Bypass (ABP) and Reverse SSH tunneling activities (RSP, RSI, RSIA, RSL, RSK) for in-depth investigation.",
+    title: " "
+  },
+  {
+    graphStyle: "markdown",
+    markdown: " ",
+    title: "Encrypted Traffic Notables",
+    layout: {
+  h: 5,
+  w: 44,
+  x: 0,
+  y: 0
+}
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 5,
+  w: 16,
+  x: 44,
+  y: 0
+},
+    markdown: " [**More Info**](/dashboards/Security%20Workflows?activeTab=SSH+Inferences+Overview)",
+    title: "For Further Investigations -- SSH Inferences"
+  }
+],
+filters: [
+  {
+    facet: "_system_name",
+    name: "Sensor"
+  },
+],
+options: {layout: {locked: 1}},
+options: {layout: {locked: 0}},
+options: {layout: {locked: 1}}
+},
+{"tabName":"Name Resolution Insights",
+"graphs":[
+  {
+    graphStyle: "number",
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns'  AND dst_endpoint.ip=*\n| group estimate_distinct(dst_endpoint.ip)",
+    title: "Responding DNS Servers",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    },
+    layout: {
+  h: 8,
+  w: 12,
+  x: 0,
+  y: 3
+},
+    description: "Responding DNS Servers"
+  },
+  {
+    graphStyle: "markdown",
+    markdown: ".",
+    title: "DNS Hygiene",
+    layout: {
+  h: 3,
+  w: 60,
+  x: 0,
+  y: 0
+}
+  },
+  {
+    graphStyle: "markdown",
+    markdown: "DNS servers actively responding in the network are key to secure operations, translating domain names to IP addresses and directing traffic. It also logs the number of queries and unique clients interacting with the DNS servers, offering insights into possible rogue DNS servers and detecting patterns that may suggest data exfiltration attempts.",
+    title: " ",
+    layout: {
+  h: 8,
+  w: 18,
+  x: 12,
+  y: 3
+}
+  },
+  {
+    description: "Unusual Qtypes",
+    graphStyle: "number",
+    layout: {
+  h: 8,
+  w: 12,
+  x: 30,
+  y: 3
+},
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns' AND qtype_name in ('AXFR', 'IXFR', 'ANY', 'TXT')\n| group count() ",
+    title: "Unusual Qtypes",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 8,
+  w: 18,
+  x: 42,
+  y: 3
+},
+    markdown: "Unusual DNS query types can indicate misconfigurations, experimental features, or potential security threats like data exfiltration or tunneling. Analysts should scrutinize such queries for anomalies and address identified risks to safeguard network security.",
+    title: " "
+  },
+  {
+    graphStyle: "",
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns' AND qtype_name in ('AXFR', 'IXFR', 'ANY', 'TXT')\n| sort time \n| group \"Source IP\"=last(src_endpoint.ip), \"Query\"=last(query), Count=count() by \"Qtype\"=qtype_name ,\"Destination IP\"=dst_endpoint.ip\n| sort - Count",
+    title: "Unusual Query Types found",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 30,
+  y: 11
+},
+    description: "Unusual Query Types found"
+  },
+  {
+    description: "NXDOMAIN Responses",
+    graphStyle: "number",
+    layout: {
+  h: 8,
+  w: 12,
+  x: 0,
+  y: 25
+},
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns' AND (rcode_name = 'NXDOMAIN' OR rcode_name = 'NOERROR')\n| group count()",
+    title: "NXDOMAIN Responses",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 8,
+  w: 18,
+  x: 12,
+  y: 25
+},
+    markdown: "High rates of DNS NXDOMAIN responses might suggest misconfigured domains, typographical errors in network requests, or malicious activities such as DNS reconnaissance. Close examination is advised to correct configurations or identify security incidents. Review DNS logs for patterns, validate domain configurations, and check endpoint security for signs of malware.",
+    title: " "
+  },
+  {
+    graphStyle: "",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 33
+},
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns' AND (rcode_name = 'NXDOMAIN' OR rcode_name = 'NOERROR')\n| let query_rejected = (rejected=true) ? \"Yes\" : \"No\"\n| group count=count() by \"Source IP\"=src_endpoint.ip, \"Destination IP\"=dst_endpoint.ip, \"Query\"=query, \"Rejected?\"=query_rejected\n| sort - count",
+    title: "Network Evidence for NXDOMAIN Responses",
+    description: "Network Evidence for NXDOMAIN Responses"
+  },
+  {
+    description: "Monitoring DNS Query Response Times > 15ms",
+    graphStyle: "number",
+    layout: {
+  h: 8,
+  w: 12,
+  x: 30,
+  y: 25
+},
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns'\n| group avg_rtt=average(rtt) by query, dst_endpoint.ip\n| filter avg_rtt > 0.015\n| group count()",
+    title: "Monitoring DNS Query Response Times > 15ms",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 8,
+  w: 18,
+  x: 42,
+  y: 25
+},
+    markdown: "Long DNS query response times may indicate network congestion, server performance issues, or potential security threats. Timely analysis is crucial for maintaining optimal network performance and security. Investigate extended response times by examining server configurations, network traffic, and potential external attacks.",
+    title: " "
+  },
+  {
+    description: "Monitoring DNS Query Types by AVG time",
+    graphStyle: "",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 30,
+  y: 33
+},
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns' AND _system_name != '' AND query != ''\n| group avg_rtt=average(rtt) by query, dst_endpoint.ip\n| filter avg_rtt > 0.015\n| columns \"Query\"=query, \"Destination IP\"=dst_endpoint.ip, \"Avg. Response Time (ms)\"=avg_rtt",
+    title: "Monitoring DNS Query Types by AVG time"
+  },
+  {
+    description: "Failed DNS Queries",
+    graphStyle: "number",
+    layout: {
+  h: 8,
+  w: 12,
+  x: 0,
+  y: 47
+},
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns' AND (rcode_name = 'SERVFAIL' OR rcode_name = 'REFUSED' OR rcode_name = 'FORMERR' OR rcode_name = 'NOTIMP' OR rcode_name = 'NOTAUTH')\n| group count()",
+    title: "Failed DNS Queries",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    graphStyle: "markdown",
+    markdown: "Failed DNS queries may point to misconfigurations, outdated systems, or security threats such as network infiltration or DNS poisoning. Analysts should investigate the sources and patterns of these failures to identify and remediate underlying causes, thereby ensuring network integrity and security.",
+    title: " ",
+    layout: {
+  h: 8,
+  w: 18,
+  x: 12,
+  y: 47
+}
+  },
+  {
+    description: "Network Evidence for Failed DNS Queries",
+    graphStyle: "",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 55
+},
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns' AND _system_name != '' AND (rcode_name = 'SERVFAIL' OR rcode_name = 'REFUSED' OR rcode_name = 'FORMERR' OR rcode_name = 'NOTIMP' OR rcode_name = 'NOTAUTH')\n| sort time\n| group \"Source IP\"=last(src_endpoint.ip), \"Destination IP\"=last(dst_endpoint.ip), \"Query\"=last(query), Count=count() by \"Response Code\"=rcode_name ",
+    title: "Network Evidence for Failed DNS Queries"
+  },
+  {
+    description: "DNS Query Volume Over Time (MB)",
+    graphStyle: "number",
+    layout: {
+  h: 8,
+  w: 12,
+  x: 30,
+  y: 47
+},
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' AND service='dns'\n| group TotalTraffic=sum(orig_ip_bytes)/(1024*1024)",
+    title: "DNS Query Volume Over Time (MB)",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 8,
+  w: 18,
+  x: 42,
+  y: 47
+},
+    markdown: "Failed DNS queries may point to misconfigurations, outdated systems, or security threats such as network infiltration or DNS poisoning. Analysts should investigate the sources and patterns of these failures to identify and remediate underlying causes, thereby ensuring network integrity and security.",
+    title: " "
+  },
+  {
+    graphStyle: "line",
+    lineSmoothing: "straightLines",
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns'\n| group \"count\"=count() by timestamp=timebucket()",
+    title: "Monitoring Query Types by AVG time",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 30,
+  y: 55
+}
+  },
+  {
+    description: "DNS Servers Actively Responding to Queries",
+    graphStyle: "",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 11
+},
+    query: "| join\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'dns' AND dst_endpoint.ip = * | columns uid, dst_endpoint.ip, src_endpoint.ip, query),\n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn' | let Internal = (local_resp = true) ? \"Yes\" : \"No\" | columns uid, Internal) on uid\n| let Country= geo_ip_country(dst_endpoint.ip), NotNullCountry = (Country = null) ? \"Unknown\" : Country\n| group \"no_of_Queries\"=count(query), \"no_of_Unique_Clients\"=estimate_distinct(src_endpoint.ip), Country=array_agg_distinct(NotNullCountry).to_string(), \"Internal\"=array_agg_distinct(Internal).to_string() by \"Destination\"=dst_endpoint.ip\n| sort -no_of_Queries, -no_of_Unique_Clients\n| columns Destination, \"# of Queries\"=no_of_Queries, \"# of Unique Clients\"=no_of_Unique_Clients, Country, Internal",
+    title: "DNS Servers Actively Responding to Queries"
+  }
+],
+options: {layout: {locked: 1}},
+options: {layout: {locked: 0}},
+options: {layout: {locked: 1}},
+options: {layout: {locked: 0}},
+options: {layout: {locked: 1}},
+options: {layout: {locked: 0}},
+options: {layout: {locked: 1}},
+filters: [
+  {
+    facet: "_system_name",
+    name: "Sensor"
+  }
+],
+options: {layout: {locked: 0}},
+options: {layout: {locked: 1}},
+options: {layout: {locked: 0}},
+options: {layout: {locked: 1}}
+},
+{"tabName":"Remote Activity Insights",
+"graphs":[
+  {
+    graphStyle: "markdown",
+    layout: {
+h: 5,
+w: 39,
+x: 0,
+y: 0
+},
+    title: "Remote Access Hygiene"
+  },
+  {
+    description: "",
+    graphStyle: "markdown",
+    layout: {
+  h: 5,
+  w: 21,
+  x: 39,
+  y: 0
+},
+    markdown: "[**More Info**](/dashboards/Security%20Workflows?activeTab=RDP+Inferences+Overview)",
+    title: "For Further Investigations -- RDP Inferences   →"
+  },
+  {
+    graphStyle: "number",
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'rdp'\n| let action = ( result=\"Success\") ? \"success\" :  (result=\"SSL_NOT_ALLOWED_BY_SERVER\") ? \"failure\" : (auth_success=true) ? \"success\" : (auth_success=false) ? \"failure\" :  \"unknown\" \n| filter action != \"unknown\"\n| group count()",
+    title: "RDP Authentication Attempts",
+    layout: {
+  h: 9,
+  w: 13,
+  x: 0,
+  y: 5
+},
+    description: "Total count of RDP success and failed actions within the specified time.",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    graphStyle: "markdown",
+    markdown: "Monitoring RDP authentications is crucial for identifying unauthorized access and distinguishing between successful and failed login attempts. Security teams should analyze trends and cross-reference user activity for rapid response and mitigation.",
+    layout: {
+  h: 9,
+  w: 17,
+  x: 13,
+  y: 5
+},
+    title: " "
+  ,
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 9,
+  w: 17,
+  x: 43,
+  y: 5
+},
+    markdown: "Monitoring failed RDP logins is essential for detecting unauthorized access attempts. Security teams should analyze patterns of failed entries against user and IP data to identify potential breaches. This focus helps in quickly addressing vulnerabilities in RDP security. Effective monitoring of these incidents is crucial for maintaining system integrity.",
+    title: " "
+  ,
+  },
+  {
+    graphStyle: "number",
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'rdp' AND (result==\"SSL_NOT_ALLOWED_BY_SERVER\" OR auth_success=false) AND cookie=*\n| group estimate_distinct(cookie)",
+    title: "Identifying Failed RDP Logins",
+    layout: {
+  h: 9,
+  w: 13,
+  x: 30,
+  y: 5
+},
+    description: "Total count of users with login failures within the specified time.",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    graphStyle: "",
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'rdp' AND (result==\"SSL_NOT_ALLOWED_BY_SERVER\" OR auth_success=false) AND cookie=*\n| group \"Source_IP\"=(array_agg_distinct(src_endpoint.ip)).to_string(), \"Destination_IP\"=(array_agg_distinct(dst_endpoint.ip)).to_string(), \"Auth_Success\"=(array_agg_distinct(auth_success)).to_string(), \"Result\"=(array_agg_distinct(result)).to_string(), \"count\"=count() by \"User\"=cookie\n| filter count> 0\n| sort -count\n| columns \"User\"=User, \"Source IP\"=Source_IP, \"Destination IP\"=Destination_IP, \"Auth Success?\"=Auth_Success, \"Result\"=Result, count",
+    title: "Table - Identify Failed RDP Logins",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 30,
+  y: 14
+}
+  ,
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 5,
+  w: 39,
+  x: 0,
+  y: 28
+},
+    title: "VPN Insights",
+  },
+  {
+    description: "Secure Channel Insights Statistics.",
+    graphStyle: "markdown",
+    layout: {
+  h: 5,
+  w: 21,
+  x: 39,
+  y: 28
+},
+    markdown: "[**More Info**](/dashboards/Security%20Workflows?activeTab=VPN+Insights)",
+    title: "For Further Investigations -- VPN Inferences"
+  },
+  {
+    description: "Total count of VPN connections that have the following inferences NSP - Non-Standard Port RW - Road warrior configuration detected (i.e. Cisco Anyconnect) COM - Commercial VPN service occurring at the same time which is deemed suspicious.",
+    graphStyle: "number",
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'vpn'\n| filter inferences contains ('COM') inferences contains ('NSP') inferences contains ('RW')\n| let stoa_inferences=inferences.extract_matches('[A-Z]+'), expanded_inferences= stoa_inferences.expand()\n| group count=count() by src_endpoint.ip, dst_endpoint.ip, inferences=expanded_inferences, vpn_type\n| sort -count| filter count > 0\n| group count()",
+    title: "Unusual Remote Activity",
+    layout: {
+  h: 10,
+  w: 13,
+  x: 0,
+  y: 33
+},
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    graphStyle: "markdown",
+    markdown: "The combination of the \"COM\", \"RW\", and \"NSP\" inferences in a single VPN connection raises questions: Policy Violation: Is the use of commercial VPNs allowed in your organization's security policy? If not, this could indicate a violation. Hidden Activity: Is the non-standard port usage an attempt to mask other activities happening over the VPN tunnel?",
+    title: " ",
+    layout: {
+  h: 10,
+  w: 17,
+  x: 13,
+  y: 33
+}
+  },
+  {
+    graphStyle: "",
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'vpn'\n| filter inferences contains ('COM') inferences contains ('NSP') inferences contains ('RW')\n| let stoa_inferences=inferences.extract_matches('[A-Z]+'), expanded_inferences= stoa_inferences.expand()\n| group Count=count() by \"Source IP\"=src_endpoint.ip, \"Destination IP\"=dst_endpoint.ip, \"Inferences\"=expanded_inferences, \"VPN Type\"=vpn_type\n| filter Count > 0",
+    title: "Table - Unusual Remote Activity",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 43
+}
+  },
+  {
+    description: "Total count of VPN connections that have the following inferences NSP - Non-Standard Port RW - Road warrior configuration detected (i.e. Cisco Anyconnect) COM - Commercial VPN service occurring at the same time which is deemed suspicious.",
+    graphStyle: "number",
+    layout: {
+  h: 10,
+  w: 13,
+  x: 30,
+  y: 33
+},
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'vpn'\n| let stoa_inferences=inferences.extract_matches('[A-Z]+'), expanded_inferences= stoa_inferences.expand()\n| filter expanded_inferences in ('COM', 'NSP', 'SK')\n| group array_agg_distinct(expanded_inferences).to_string(), array_agg_distinct(resp_cc).to_string(), array_agg_distinct(vpn_type).to_string(), count=count() by src_endpoint.ip, dst_endpoint.ip\n| filter count>0\n| group count()",
+    title: "Suspected Data Exfiltration",
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    graphStyle: "markdown",
+    layout: {
+  h: 10,
+  w: 17,
+  x: 43,
+  y: 33
+},
+    markdown: "Unmonitored commercial VPNs with atypical traffic patterns or static keys could be used to bypass security controls for data theft.\n\nInvestigate: Examine VPN sessions with large outgoing transfers, focusing on unusual destinations or protocols.",
+    title: " "
+  },
+  {
+    graphStyle: "",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 30,
+  y: 43
+},
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'vpn'\n| filter inferences contains ('COM', 'NSP', 'SK')\n| group \"Inferences\"=((array_agg_distinct(inferences).to_string()).extract_matches('[A-Z]+')).distinct().to_string(), \"Responder Country\"=array_agg_distinct(resp_cc).to_string(), \"VPN Type\"=array_agg_distinct(vpn_type).to_string(), count=count() by \"Source IP\"=src_endpoint.ip, \"Destination IP\"=dst_endpoint.ip",
+    title: "Table - Suspected Data Exfilitration"
+  },
+  {
+    graphStyle: "number",
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'vpn'\n| filter inferences contains ('RW', 'FW')\n| group estimate_distinct(uid)",
+    title: "Possible Unauthorized Remote Access Attempts",
+    description: "Total count of VPN connections that are using the RW- Road warrior configuration detected (i.e. Cisco Anyconnect) and FW - Firewall subversion inferences",
+    layout: {
+  h: 10,
+  w: 13,
+  x: 0,
+  y: 57
+},
+    trendConfig: {
+      enabled: false,
+      indicators: {
+        arrow: {enabled: true},
+        number: {
+          calculationType: "ABSOLUTE",
+          enabled: true
+        },
+        upwardsMeaning: "POSITIVE"
+      }
+    }
+  },
+  {
+    graphStyle: "markdown",
+    markdown: "Monitoring for \"RW\" (Road Warrior) and \"FW\" (Firewall subversion) inferences is crucial for detecting potential unauthorized access, as these patterns may indicate attempts to bypass security controls. Security teams should prioritize correlating these inferences with internal IP ranges and device logs to identify suspicious activities.",
+    title: " ",
+    layout: {
+  h: 10,
+  w: 17,
+  x: 13,
+  y: 57
+}
+  },
+  {
+    graphStyle: "",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 67
+},
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'vpn'\n| filter inferences contains ('RW', 'FW')\n| group src_ip=array_agg_distinct(src_endpoint.ip).to_string(), dest_ip=array_agg_distinct(dst_endpoint.ip).to_string(), proto=array_agg_distinct(proto).to_string(), inferences=((array_agg_distinct(inferences).to_string()).extract_matches('[A-Z]+')).distinct().to_string(), dest_port=array_agg_distinct(dst_endpoint.port).to_string(), orig_bytes=array_agg_distinct(orig_bytes).to_string(), Count=count() by uid\n| filter Count > 0\n| columns \"Source IP\"=src_ip, \"Destination IP\"=dest_ip, \"Proto\"=proto, \"Inferences\"=inferences, \"Dest Port\"=dest_port, \"Bytes\"=orig_bytes, Count",
+    title: "Table - Possible Unauthorized Remote Access"
+  },
+  {
+    graphStyle: "line",
+    lineSmoothing: "straightLines",
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'rdp'\n| let action = ( result=\"Success\") ? \"success\" :  (result=\"SSL_NOT_ALLOWED_BY_SERVER\") ? \"failure\" : (auth_success=true) ? \"success\" : (auth_success=false) ? \"failure\" :  \"unknown\"\n| filter action != 'unknown'\n| group count() by timestamp=timebucket(), action\n| transpose action on timestamp ",
+    teamEmails: ["19488_1342074829499534781@s1.oem", "19488_1@s1.oem"],
+    title: "Failed vs Success Authentications",
+    yScale: "linear",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 14
+}
+  },
+],
+filters: [
+  {
+    facet: "_system_name",
+    name: "Sensor"
+  }
+],
+options: {layout: {locked: 1}},
+options: {layout: {locked: 0}},
+options: {layout: {locked: 1}},
+options: {layout: {locked: 0}},
+options: {layout: {locked: 1}},
+options: {layout: {locked: 0}},
+options: {layout: {locked: 1}},
+options: {layout: {locked: 0}},
+options: {layout: {locked: 1}}
+},
+{"tabName":"Anomaly Detection Insights",
+graphs: [
+    {
+      graphStyle: "markdown",
+      markdown: " ",
+      title: " Anomaly Notables",
+      layout: {
+  h: 3,
+  w: 43,
+  x: 0,
+  y: 0
+}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND use_case_description=*\n| group estimate_distinct(use_case)",
+      sparklineConfig: {enabled: false},
+      title: "Anomaly Types",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      layout: {
+  h: 6,
+  w: 14,
+  x: 0,
+  y: 3
+}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND use_case_description=*\n| let original_entity = replace(original_entity, \"/[0-9]{1,2}$\", \"\")\n| let anomaly_detection = use_case_description + \" | \" + original_entity + \" | \" + item\n| group estimate_distinct(anomaly_detection)",
+      sparklineConfig: {enabled: false},
+      title: "Detections",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      layout: {
+  h: 6,
+  w: 14,
+  x: 14,
+  y: 3
+}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND use_case_description=*\n| group count(uid)",
+      sparklineConfig: {enabled: false},
+      title: "Alerts",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      layout: {
+  h: 6,
+  w: 15,
+  x: 28,
+  y: 3
+}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND use_case_description=*\n| group estimate_distinct(original_entity)",
+      sparklineConfig: {enabled: false},
+      title: "Anomalous Entity Hosts",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      layout: {
+  h: 6,
+  w: 21,
+  x: 0,
+  y: 9
+}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND use_case_description=*\n| group estimate_distinct(item)",
+      sparklineConfig: {enabled: false},
+      title: "Anomalous Items",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      layout: {
+  h: 6,
+  w: 22,
+  x: 21,
+  y: 9
+}
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND use_case_description=*\n| group Average_Score = floor((average(item_score) * 100) + 0.5) / 100",
+      title: "Average Item Score",
+      layout: {
+  h: 10,
+  w: 17,
+  x: 43,
+  y: 5
+}
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND use_case_description=*\n| let anomaly_detection=use_case_description + \" | \" + original_entity\n| sort timestamp\n| group total_alerts=count(uid), epoch_first_alert_time=first(timestamp), epoch_last_alert_time=last(timestamp)  by anomaly_detection, item\n| let first_alert_time = strftime(epoch_first_alert_time, \"%B %d, %I:%M:%S %p\"), last_alert_time = strftime(epoch_last_alert_time, \"%B %d, %I:%M:%S %p\")\n| sort - last_alert_time\n| let anomaly_summary=total_alerts + \" alerts for \" + item + \" from \" + first_alert_time + \" to \" + last_alert_time\n| columns \"Detections (Detections grouped by Anomaly Type and Source IP)\" = anomaly_detection, \"Summary (Number of Alerts per Detection during the time restriction)\" = anomaly_summary",
+      title: "Anomalies Observed",
+      layout: {
+  h: 14,
+  w: 43,
+  x: 0,
+  y: 15
+}
+    },
+    {
+      dataLabelType: "PERCENTAGE",
+      description: "Number of Alerts per Anomaly Type during time restriction",
+      graphStyle: "pie",
+      maxPieSlices: 10,
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND use_case_description=*\n| group count() by use_case_description",
+      title: "Alerts per Anomaly Type",
+      layout: {
+  h: 14,
+  w: 20,
+  x: 0,
+  y: 29
+}
+    },
+    {
+      description: "Detections grouped by Anomaly Type, Anomalous Entity Host, and Anomalous Item during time restriction",
+      graphStyle: "line",
+      lineSmoothing: "straightLines",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND use_case_description=*\n| let anomaly_detection=use_case_description + \" | \" + original_entity\n| sort timestamp\n| group epoch_last_alert_time=last(timestamp) by use_case_description, anomaly_detection, item\n| group count() by timestamp = timebucket(epoch_last_alert_time, \"auto\"), use_case_description\n| transpose use_case_description on timestamp",
+      title: "Detections per Anomaly Type over Time",
+      layout: {
+  h: 14,
+  w: 40,
+  x: 20,
+  y: 29
+}
+    },
+    {
+      description: "",
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND use_case_description=*\n| let original_entity = replace(original_entity, \"/[0-9]{1,2}$\", \"\"), item_score = floor((item_score * 100) + 0.5) / 100\n| group Anomalous_Entity_Host = array_agg_distinct(original_entity), Anomalous_Item = array_agg_distinct(item), Anomalous_Item_Score = array_agg_distinct(item_score) by uid, use_case_description\n| columns \"UID\" = uid, \"Anomaly Type\" = use_case_description, \"Anomalous Entity Host\" = Anomalous_Entity_Host.to_string(\"\\n\"), \"Anomalous Item\" = Anomalous_Item.to_string(\"\\n\"), \"Anomalous Item Score\" = Anomalous_Item_Score.to_string(\"\\n\")",
+      title: "Alerts per Connection",
+      layout: {
+  h: 14,
+  w: 60,
+  x: 0,
+  y: 43
+}
+    },
+    {
+      description: "Count of Anomalous Items per Anomaly Type",
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND use_case_description=*\n| let anomaly_detection=use_case_description + \" | \" + original_entity\n| group Anomalous_Items_Count = count(item) by anomaly_detection, item, use_case_description\n| group Anomalous_Items = array_agg_distinct(item), Anomalous_Items_Count = array_agg_distinct(Anomalous_Items_Count) by anomaly_detection, use_case_description\n| columns \"Anomaly Types\" = use_case_description, \"Anomalous Items\" = Anomalous_Items.to_string(\"\\n\"), \"Count of Anomalous Items\" = Anomalous_Items_Count.to_string(\"\\n\")",
+      title: "Anomaly Summary",
+      layout: {
+  h: 14,
+  w: 60,
+  x: 0,
+  y: 57
+}
+    },
+    {
+      description: "Overview details of each observed Detection",
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND use_case_description=*\n| let original_entity = replace(original_entity, \"/[0-9]{1,2}$\", \"\"), use_case = use_case==\"server_ns_services\" ? \"ns_servers_services\" : (use_case==\"server_ns_http\" ? \"http_user_agents\" : use_case)\n| let item = use_case=\"admin_shares\" ? replace(item, \"\\\\\\\\\", \"\\\\\\\\\") : item\n| lookup anomalous_behavior from corelight_use_cases.csv by use_case=use_case\n| let splitted_anomalous_behavior = anomalous_behavior.split(\":original_entity: | :item:\").filter(func(x) -> x != \"\")\n| let array_len = len(splitted_anomalous_behavior)\n| let first_part =  (array_len > 0) ? splitted_anomalous_behavior.get(0) : \" \" , second_part = (array_len > 1) ? splitted_anomalous_behavior.get(1) : \"\"\n| let anomalous_behavior_replaced = original_entity + \" \" + first_part + \" \" + item + \" \" + second_part\n| group count = count(item) by use_case_description, original_entity, anomalous_behavior_replaced\n| sort - count\n| columns \"Anomaly Type\" = use_case_description, \"Anomalous Entity Host\" = original_entity, \"Anomaly Behavior\" = anomalous_behavior_replaced.replace(\" ,\", \",\"), \"Count of Alerts\" = count",
+      title: "Detection Breakdown by Anomaly Type and Source IP",
+      layout: {
+  h: 14,
+  w: 60,
+  x: 0,
+  y: 71
+}
+    },
+    {
+      graphStyle: "markdown",
+      layout: {
+  h: 5,
+  w: 17,
+  x: 43,
+  y: 0
+},
+      markdown: "[Corelight Docs](https://docs.corelight.com/docs/sensor/sensor/anomaly-detection/index.html)",
+      title: "Learn more about Anomaly Detection at"
+    },
+    {
+      graphStyle: "markdown",
+      markdown: "[Click here to open the Anomaly Detection Details tab](?activeTab=Anomaly+Detection+Details)\n\nUse this tab to take a closer look at a specific anomaly. Once it opens:\n\n1. Select a value in the  **Anomaly Type**, **Anomalous Entity**, and **Anomalous Item** filters to see details for that anomaly.\n2. Use the other filters to narrow down your results further.",
+      title: "View Anomaly Details",
+      layout: {
+  h: 14,
+  w: 17,
+  x: 43,
+  y: 15
+}
+    }
+  ],
+filters: [
+    {
+      facet: "_system_name",
+      name: "Corelight Sensor"
+    },
+    {
+      facet: "use_case_description",
+      name: "Anomaly Type"
+    }
+  ]
+},
+{"tabName":"Anomaly Detection Details",
+graphs: [
+    {
+      graphStyle: "markdown",
+      markdown: " ",
+      title: "Detection Summary",
+      layout: {
+  h: 5,
+  w: 46,
+  x: 0,
+  y: 0
+}
+    },
+    {
+      graphStyle: "markdown",
+      layout: {
+  h: 3,
+  w: 60,
+  x: 0,
+  y: 23
+},
+      markdown: "  ",
+      title: "Alert Summary"
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND use_case_description=*\n| sort timestamp\n| group \"Alert Category\" = last(use_case_description)",
+      title: "Alert Category",
+      layout: {
+  h: 9,
+  w: 30,
+  x: 0,
+  y: 5
+}
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n| let use_case = use_case==\"server_ns_services\" ? \"ns_servers_services\" : (use_case==\"server_ns_http\" ? \"http_user_agents\" : use_case)\n| lookup description from corelight_use_cases.csv by use_case=use_case\n| sort timestamp\n| group \"Description\"=last(description)",
+      title: "Description",
+      layout: {
+  h: 9,
+  w: 30,
+  x: 0,
+  y: 14
+}
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n| let use_case = use_case==\"server_ns_services\" ? \"ns_servers_services\" : (use_case==\"server_ns_http\" ? \"http_user_agents\" : use_case)\n| lookup significance from corelight_use_cases.csv by use_case=use_case\n| sort timestamp \n| group \"Significance\"=last(significance)",
+      title: "Significance",
+      layout: {
+  h: 9,
+  w: 30,
+  x: 30,
+  y: 14
+}
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n| let original_entity = replace(original_entity, \"/[0-9]{1,2}$\", \"\"), use_case = use_case==\"server_ns_services\" ? \"ns_servers_services\" : (use_case==\"server_ns_http\" ? \"http_user_agents\" : use_case)\n| let item = use_case=\"admin_shares\" ? replace(item, \"\\\\\\\\\", \"\\\\\\\\\") : item\n| lookup anomalous_behavior from corelight_use_cases.csv by use_case=use_case\n| let splitted_anomalous_behavior = anomalous_behavior.split(\":original_entity: | :item:\").filter(func(x) -> x != \"\")\n| let array_len = len(splitted_anomalous_behavior)\n| let first_part =  (array_len > 0) ? splitted_anomalous_behavior.get(0) : \" \" , second_part = (array_len > 1) ? splitted_anomalous_behavior.get(1) : \"\"\n| let anomalous_behavior_replaced = original_entity + \" \" + first_part + \" \" + item + \" \" + second_part\n| sort timestamp\n| group \"Anomalous Behavior\" = last(anomalous_behavior_replaced.replace(\" ,\", \",\"))",
+      title: "Anomalous Behavior",
+      layout: {
+  h: 9,
+  w: 30,
+  x: 0,
+  y: 26
+}
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n| let use_case = use_case==\"server_ns_services\" ? \"ns_servers_services\" : (use_case==\"server_ns_http\" ? \"http_user_agents\" : use_case), entity_training_items_combined = entity_training_items.trim(\"[]\")\n| lookup baseline_behavior from corelight_use_cases.csv by use_case=use_case\n| let splitted_baseline_behavior = baseline_behavior.split(\":entity: | :entity_training_items_combined:\").filter(func(x) -> x != \"\")\n| let array_len = len(splitted_baseline_behavior)\n| let first_part =  (array_len > 0) ? splitted_baseline_behavior.get(0) : \" \" , second_part = (array_len > 1) ? splitted_baseline_behavior.get(1) : \"\"\n| let baseline_behavior_replaced = entity + \" \" + first_part + \" \" + entity_training_items_combined + \" \" + second_part\n| sort timestamp\n| group \"Baseline Behavior\" = last(baseline_behavior_replaced.replace(\" ,\", \",\"))",
+      title: "Baseline Behavior",
+      layout: {
+  h: 9,
+  w: 30,
+  x: 30,
+  y: 26
+}
+    },
+    {
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n| group count(uid)",
+      sparklineConfig: {enabled: false},
+      title: "Number of Alerts",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      layout: {
+  h: 9,
+  w: 10,
+  x: 30,
+  y: 5
+}
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n| sort timestamp\n| group first_alert_time = first(timestamp)\n| columns \"First Alert Time\" = strftime(first_alert_time, \"%B %d, %I:%M:%S %p\")",
+      title: "First Alert Time",
+      layout: {
+  h: 9,
+  w: 10,
+  x: 40,
+  y: 5
+}
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n| sort timestamp\n| group last_alert_time = last(timestamp)\n| columns \"Last Alert Time\" = strftime(last_alert_time, \"%B %d, %I:%M:%S %p\")",
+      title: "Last Alert Time",
+      layout: {
+  h: 9,
+  w: 10,
+  x: 50,
+  y: 5
+}
+    },
+    {
+      description: "Number of Anomaly Logs (Alerts) during Global Time Restriction",
+      graphStyle: "line",
+      lineSmoothing: "straightLines",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n| let item = use_case=\"admin_shares\" ? replace(item, \"\\\\\\\\\", \"\\\\\\\\\") : item\n| group count(uid) by timestamp = timebucket(timestamp, \"auto\"), item\n| transpose item on timestamp",
+      title: "Alerts per Anomalous Item over Time",
+      layout: {
+  h: 14,
+  w: 60,
+  x: 0,
+  y: 35
+}
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n| let original_entity = replace(original_entity, \"/[0-9]{1,2}$\", \"\"), item = use_case==\"admin_shares\" ? replace(item, \"\\\\\\\\\", \"\\\\\\\\\") : item, entity_training_items_array = entity_training_items.trim(\"[]\").split(\", \"), item_score = floor((item_score * 100) + 0.5) / 100\n| let timestamp = strftime(timestamp, \"%B %d, %I:%M:%S %p\")\n| columns \"Timestamp\"=timestamp, \"Source IP\"=original_entity, \"Anomalous Service\"=item, \"Normal Service\"=entity_training_items_array.distinct().to_string(\"\\n\"), \"Target Subnet\"=entity, \"Engine Confidence\"=item_score, \"UID\" = uid",
+      title: "Anomaly details for entity",
+      layout: {
+  h: 14,
+  w: 60,
+  x: 0,
+  y: 49
+}
+    },
+    {
+      graphStyle: "markdown",
+      markdown: "## How anomaly detection works\n* The anomaly engine learns baseline behavior of entities, grouping together entities with similar usage patterns\n",
+      title: "Baseline Data",
+      layout: {
+  h: 7,
+  w: 60,
+  x: 0,
+  y: 63
+}
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' \n| let original_entity = replace(original_entity, \"/[0-9]{1,2}$\", \"\")\n| let entity_training_items = replace(entity_training_items, \"\\\\[|\\\\]|\\\"\", \"\")\n| let Timestamp = strftime(timestamp, \"%B %d, %I:%M:%S %p\")\n| group items_during_baseline_period = array_agg_distinct(entity_training_items), anomalous_entities = array_agg_distinct(original_entity) by Timestamp\n| columns Timestamp, \"Items during baseline period\"=items_during_baseline_period.to_string(\"\\n\"), \"Anomalous entities\"=anomalous_entities.to_string(\"\\n\")",
+      title: "Items seen during baselining period for anomalous entity",
+      layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 70
+}
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' \n| let anomalous_item = use_case==\"admin_shares\" ? replace(item, \"\\\\\\\\\", \"\\\\\\\\\") : item\n| let entities_baseline = replace(item_assoc_entities, \"\\\\[|\\\\]|\\\"\", \"\")\n| let Timestamp = strftime(timestamp, \"%B %d, %I:%M:%S %p\")\n| columns Timestamp, \"UID\"=uid, \"Anomalous item\"=anomalous_item, \"Entities during baseline period\"=entities_baseline",
+      title: "Entities seen during baselining period for anomalous item",
+      layout: {
+  h: 14,
+  w: 30,
+  x: 30,
+  y: 70
+}
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' \n| let original_entity = replace(original_entity, \"/[0-9]{1,2}$\", \"\")\n| let item = use_case == 'admin_shares' ? replace(item, \"\\\\\\\\\", \"\\\\\\\\\\\\\\\\\") : item\n| let item_assoc_entities = replace(item_assoc_entities || \"\", \"\\\\[|\\\\]|\\\"\", \"\")\n| let entArr = message.extract_matches('\"nn\\\\d+_entities\"\\\\s*:\\\\s*\\\\[([^\\\\]]*)\\\\]')\n| let trainArr = message.extract_matches('\"nn\\\\d+_train_items\"\\\\s*:\\\\s*\\\\[([^\\\\]]*)\\\\]')\n| let base = trainArr.map(func(x) -> replace(x, \"\\\"\\\\s*|\\\\\\\\\", \"\")).to_string(\",\").split(\",\").distinct().filter(func(x) -> x != \"\").to_string(\",\")\n| let nnRows = entArr.zip(trainArr, func(e, t) -> (isempty(e) || isempty(t)) ? \"\" : format(\"%s#####%s#####\", replace(e, \"\\\"\\\\s*|\\\\\\\\\", \"\"), replace(t, \"\\\"\\\\s*|\\\\\\\\\", \"\")))\n| let basePacket = isempty(base) ? \"\" : format(\"%s#####%s#####\", original_entity, base)\n| let assocPacket = isempty(item_assoc_entities) ? \"\" : format(\"#####%s#####%s\", item, item_assoc_entities)\n| let packets = array(format(\"%s#####%s#####\", original_entity, item), basePacket, assocPacket).concat(nnRows).filter(func(r) -> r != \"\")\n| let packet = packets.expand()\n| let Entities = packet.extract_matches('^([^#]*)#####', 1).get(0)\n| let Items = packet.extract_matches('^[^#]*#####([^#]*)#####', 1).get(0)\n| let Item_Associated_Entities = packet.extract_matches('#####([^#]*)$', 1).get(0)\n| columns Entities, Items, Item_Associated_Entities",
+      title: "Similar Entities During Baseline Period",
+      layout: {
+  h: 14,
+  w: 60,
+  x: 0,
+  y: 84
+}
+    },
+    {
+      graphStyle: "",
+      query: "dst_endpoint.ip in (\n    metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n    | let original_entity = replace(original_entity, \"/[0-9]{1,2}$\", \"\")\n    | let dst_endpoint.ip = item matches \"^server_.*\" ? original_entity : (item matches \"^client_.*\" ? null : original_entity)\n    | filter !isempty(dst_endpoint.ip)\n    | group 1 by dst_endpoint.ip\n)\nmetadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn'\n| let direction = (local_orig == true && local_resp == true) ? \"internal\" : ((local_orig == true && local_resp == false) ? \"outbound\" : ((local_orig == false && local_resp == false) ? \"external\" : ((local_orig == false && local_resp == true) ? \"inbound\" : \"unknown\")))\n| filter direction == 'inbound'\n| group first_ts = min(timestamp), last_ts = max(timestamp), bytes_sent = sum(orig_ip_bytes), bytes_received = sum(resp_ip_bytes), bytes_diff = sum(resp_ip_bytes - orig_ip_bytes), svc = array_agg_distinct(service), Connections = count() by src_endpoint.ip\n| sort -bytes_diff\n| let service = svc.filter(func(x) -> !isempty(x)).sort().to_string(\"\\n\")\n| let First_Alert = simpledateformat(first_ts, \"MMMM dd, hh:mm:ss a\")\n| let Last_Alert = simpledateformat(last_ts, \"MMMM dd, hh:mm:ss a\")\n| let sent_fmt = bytes_sent >= 1099511627776 ? format(\"%s TB\", string(floor(bytes_sent / 1099511627776 * 100 + 0.5) / 100)) : (bytes_sent >= 1073741824 ? format(\"%s GB\", string(floor(bytes_sent / 1073741824 * 100 + 0.5) / 100)) : (bytes_sent >= 1048576 ? format(\"%s MB\", string(floor(bytes_sent / 1048576 * 100 + 0.5) / 100)) : (bytes_sent >= 1024 ? format(\"%s KB\", string(floor(bytes_sent / 1024 * 100 + 0.5) / 100)) : format(\"%s B\", string(bytes_sent)))))\n| let recv_fmt = bytes_received >= 1099511627776 ? format(\"%s TB\", string(floor(bytes_received / 1099511627776 * 100 + 0.5) / 100)) : (bytes_received >= 1073741824 ? format(\"%s GB\", string(floor(bytes_received / 1073741824 * 100 + 0.5) / 100)) : (bytes_received >= 1048576 ? format(\"%s MB\", string(floor(bytes_received / 1048576 * 100 + 0.5) / 100)) : (bytes_received >= 1024 ? format(\"%s KB\", string(floor(bytes_received / 1024 * 100 + 0.5) / 100)) : format(\"%s B\", string(bytes_received)))))\n| let diff_fmt = bytes_diff >= 1099511627776 ? format(\"%s TB\", string(floor(bytes_diff / 1099511627776 * 100 + 0.5) / 100)) : (bytes_diff >= 1073741824 ? format(\"%s GB\", string(floor(bytes_diff / 1073741824 * 100 + 0.5) / 100)) : (bytes_diff >= 1048576 ? format(\"%s MB\", string(floor(bytes_diff / 1048576 * 100 + 0.5) / 100)) : (bytes_diff >= 1024 ? format(\"%s KB\", string(floor(bytes_diff / 1024 * 100 + 0.5) / 100)) : format(\"%s B\", string(bytes_diff)))))\n| columns \"External Originating Host\" = src_endpoint.ip, \"First Alert\" = First_Alert, \"Last Alert\" = Last_Alert, \"Service\"=service, Connections, \"Bytes Diff\" = diff_fmt, \"Bytes Received\" = recv_fmt, \"Bytes Sent\" = sent_fmt",
+      title: "Inbound Connection Details to selected Anomalous Entity Host",
+      layout: {
+  h: 14,
+  w: 60,
+  x: 0,
+  y: 110
+}
+    },
+    {
+      graphStyle: "",
+      query: "src_endpoint.ip in (\n    metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n    | let original_entity = replace(original_entity, \"/[0-9]{1,2}$\", \"\")\n    | let src_endpoint.ip = item matches \"^client_.*\" ? original_entity : (item matches \"^server_.*\" ? null : original_entity)\n    | filter !isempty(src_endpoint.ip)\n    | group 1 by src_endpoint.ip\n)\nmetadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'conn'\n| let direction = (local_orig == true && local_resp == true) ? \"internal\" : ((local_orig == true && local_resp == false) ? \"outbound\" : ((local_orig == false && local_resp == false) ? \"external\" : ((local_orig == false && local_resp == true) ? \"inbound\" : \"unknown\")))\n| filter direction == 'outbound'\n| group first_ts = min(timestamp), last_ts = max(timestamp), bytes_sent = sum(orig_ip_bytes), bytes_received = sum(resp_ip_bytes), bytes_diff = sum(resp_ip_bytes - orig_ip_bytes), svc = array_agg_distinct(service), Connections = count() by dst_endpoint.ip\n| sort -bytes_diff\n| let service = svc.filter(func(x) -> !isempty(x)).sort().to_string(\"\\n\")\n| let First_Alert = simpledateformat(first_ts, \"MMMM dd, hh:mm:ss a\")\n| let Last_Alert = simpledateformat(last_ts, \"MMMM dd, hh:mm:ss a\")\n| let sent_fmt = bytes_sent >= 1099511627776 ? format(\"%s TB\", string(floor(bytes_sent / 1099511627776 * 100 + 0.5) / 100)) : (bytes_sent >= 1073741824 ? format(\"%s GB\", string(floor(bytes_sent / 1073741824 * 100 + 0.5) / 100)) : (bytes_sent >= 1048576 ? format(\"%s MB\", string(floor(bytes_sent / 1048576 * 100 + 0.5) / 100)) : (bytes_sent >= 1024 ? format(\"%s KB\", string(floor(bytes_sent / 1024 * 100 + 0.5) / 100)) : format(\"%s B\", string(bytes_sent)))))\n| let recv_fmt = bytes_received >= 1099511627776 ? format(\"%s TB\", string(floor(bytes_received / 1099511627776 * 100 + 0.5) / 100)) : (bytes_received >= 1073741824 ? format(\"%s GB\", string(floor(bytes_received / 1073741824 * 100 + 0.5) / 100)) : (bytes_received >= 1048576 ? format(\"%s MB\", string(floor(bytes_received / 1048576 * 100 + 0.5) / 100)) : (bytes_received >= 1024 ? format(\"%s KB\", string(floor(bytes_received / 1024 * 100 + 0.5) / 100)) : format(\"%s B\", string(bytes_received)))))\n| let diff_fmt = bytes_diff >= 1099511627776 ? format(\"%s TB\", string(floor(bytes_diff / 1099511627776 * 100 + 0.5) / 100)) : (bytes_diff >= 1073741824 ? format(\"%s GB\", string(floor(bytes_diff / 1073741824 * 100 + 0.5) / 100)) : (bytes_diff >= 1048576 ? format(\"%s MB\", string(floor(bytes_diff / 1048576 * 100 + 0.5) / 100)) : (bytes_diff >= 1024 ? format(\"%s KB\", string(floor(bytes_diff / 1024 * 100 + 0.5) / 100)) : format(\"%s B\", string(bytes_diff)))))\n| columns \"External Responding Host\" = dst_endpoint.ip, \"First Alert\" = First_Alert, \"Last Alert\" = Last_Alert, \"Service\"=service, Connections, \"Bytes Diff\" = diff_fmt, \"Bytes Received\" = recv_fmt, \"Bytes Sent\" = sent_fmt",
+      title: "Outbound Connection Details from selected Anomalous Entity Host",
+      layout: {
+  h: 14,
+  w: 60,
+  x: 0,
+  y: 124
+}
+    },
+    {
+      graphStyle: "",
+      query: "(\n    src_endpoint.ip in (\n        metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n        | let anomaly_detection = format(\"%s | %s | %s\", use_case_description, original_entity, item), original_entity = replace(original_entity, \"/[0-9]{1,2}$\", \"\")\n        | let src_endpoint.ip = item matches \"^client_.*\" ? original_entity : null\n        | filter !isempty(src_endpoint.ip)\n        | group 1 by src_endpoint.ip\n    )\n    OR\n    dst_endpoint.ip in (\n        metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n        | let anomaly_detection = format(\"%s | %s | %s\", use_case_description, original_entity, item), original_entity = replace(original_entity, \"/[0-9]{1,2}$\", \"\")\n        | let dst_endpoint.ip = item matches \"^server_.*\" ? original_entity : (item matches \"^client_.*\" ? null : original_entity)\n        | filter !isempty(dst_endpoint.ip)\n        | group 1 by dst_endpoint.ip\n    )\n)\nmetadata.product.vendor_name = 'Corelight' AND src_endpoint.ip=* AND dst_endpoint.ip=* AND dst_endpoint.port=*\n| group count = count(!isempty(metadata.uid)) by sourcetype = metadata.log_name, src_ip = src_endpoint.ip, dest_ip = dst_endpoint.ip, dest_port = dst_endpoint.port\n| sort sourcetype, src_ip, dest_ip, dest_port\n| columns \"Source Type\" = sourcetype, \"Source IP\" = src_ip, \"Destination IP\" = dest_ip, \"Destination Port\" = dest_port",
+      title: "Corelight Dynamic Path Search",
+      layout: {
+  h: 14,
+  w: 60,
+  x: 0,
+  y: 138
+}
+    },
+    {
+      graphStyle: "markdown",
+      markdown: " ",
+      title: "Additional Activity to support Investigation Next Steps",
+      layout: {
+  h: 3,
+  w: 60,
+  x: 0,
+  y: 107
+}
+    },
+    {
+      graphStyle: "",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly'\n| let anomaly_detection = use_case_description + \" | \" + original_entity + \" | \" + item\n| let original_entity = replace(original_entity, \"/[0-9]{1,2}$\", \"\")\n| let direction_label = item matches \".*.ns..*\" ? \"North/South\" : (item matches \".*.ew..*\" ? \"East/West\" : \"Other\")\n| let item_score = isempty(item_score) ? null : floor(item_score * 100 + 0.5) / 100\n| let entArr = message.extract_matches('\"nn\\\\d+_entities\"\\\\s*:\\\\s*\\\\[([^\\\\]]*)\\\\]').map(func(x) -> replace(x, \"\\\\s*\\\"\\\\s*|\\\\\\\\\", \"\")).to_string(\",\").split(\",\").distinct().filter(func(x) -> x != \"\").to_string(\", \")\n| let entity_training_items = replace(replace((message.extract_matches('\"entity_training_items\"\\\\s*:\\\\s*\\\\[([^\\\\]]*)\\\\]').get(0) || \"\"), \"\\\\s*\\\"\\\\s*|\\\\\\\\\", \"\"), \",\", \", \")\n| let item_assoc_entities = replace(replace(item_assoc_entities || \"\", \"\\\\[|\\\\]|\\\\s*\\\"\\\\s*\", \"\"), \",\", \", \")\n| group use_case_description_a = any(use_case_description), original_entity_a = any(original_entity), direction_label_a = any(direction_label), item_a = any(item), write_ts_a = any(_write_ts), item_score_a = any(item_score), entity_training_items_a = any(entity_training_items), entArr_a = any(entArr), item_assoc_entities_a = any(item_assoc_entities) by uid\n| let description = \"1. **\" + use_case_description_a + \"**: Entity **\" + original_entity_a + \"** established \" + direction_label_a + \" connections over service **\" + item_a + \"**\\n\\n\"\n  + \"2. The connection uid is **\" + uid + \"**, and the anomaly was identified at **\" + string(write_ts_a) + \"**\\n\\n\"\n  + \"3. The anomaly score is **\" + string(item_score_a) + \"**. The score ranges from zero (expected activities) to one (completely unexpected).\\n\\n\"\n  + \"4. During the baselining period, the modeled entity **\" + original_entity_a + \"** was associated with **\" + (entity_training_items_a || \"\") + \"**.\\n\\n\"\n  + \"5. The following entities were similar to **\" + original_entity_a + \"** during the baselining period: **\" + (entArr_a || \"\") + \"**\\n\\n\"\n  + \"6. Other entities associated with **\" + item_a + \"** include **\" + (item_assoc_entities_a || \"\") + \"**\"\n| columns description\n| limit 1",
+      title: " ",
+      layout: {
+  h: 9,
+  w: 60,
+  x: 0,
+  y: 98
+}
+    },
+    {
+      graphStyle: "markdown",
+      markdown: "[ ← Click Here](?activeTab=Anomaly+Detection+Insights)",
+      title: "Back to Anomaly Detection Insights",
+      layout: {
+  h: 5,
+  i: "22",
+  minH: 3,
+  minW: 6,
+  w: 14,
+  x: 46,
+  y: 0
+}
+    }
+  ],
+filters: [
+    {
+      facet: "_system_name",
+      name: "Corelight Sensor"
+    },
+    {
+      facet: "use_case_description",
+      name: "Anomaly Type",
+      defaultValue: "Not Selected"
+    },
+    {
+      facet: "original_entity",
+      name: "Anomalous Entity"
+    },
+    {
+      facet: "item",
+      name: "Anomalous Item"
+    },
+    {
+      facet: "metadata.uid",
+      name: "Connection UID"
+    }
+  ]
+},
+{"tabName":"AI Detection and Response → AI Governance & Adoption",
+filters : [
+    {
+      facet: "_system_name",
+      name: "Corelight Sensor"
+    },
+    {
+    name: "Risk Tier",
+    values: [
+  {
+    label: "All",
+    value: "metadata.log_name=*"
+  },
+  {
+    label: "High",
+    value: "(app matches \"(^|[\\\\[\\\\s,\\\"])(moonshot|zhipu-ai|alibaba-qwen|baidu-ernie|bytedance-doubao|minimax|01ai-yi|sensetime|iflytek-spark|baichuan-ai|stepfun|openrouter|litellm|braintrust|portkey|helicone)([\\\\]\\\\s,\\\"]|$)\" OR metadata.log_name = 'anomaly')"
+  },
+  {
+    label: "Medium",
+    value: "(app matches \"(^|[\\\\[\\\\s,\\\"])(github-copilot|codeium|tabnine|sourcegraph-cody|amazon-q|crewai|zapier-ai|mistral|cohere|deepseek|groq|together-ai|fireworks-ai|replicate|ai21|inflection-pi|lepton-ai|octoai|meta-ai|deepl|forefront-ai|adept-ai|chatgpt|google-gemini|claude|anthropic|openai|midjourney|stability-ai|runwayml|elevenlabs|pika|synthesia|suno|udio|langsmith|pinecone|chroma|wandb|baseten|modal|weaviate)([\\\\]\\\\s,\\\"]|$)\" OR metadata.log_name = 'anomaly')"
+  },
+  {
+    label: "Low",
+    value: "(app matches \"(^|[\\\\[\\\\s,\\\"])(otter-ai|fireflies-ai|notion-ai|krisp|tldv|fathom|read-ai|mem-ai|microsoft-copilot|you-ai|phind|character-ai|kagi|nvidia-ngc|gpt4all|scale-ai|datarobot|adobe-firefly|poe|leonardo-ai|lakera|arthur-ai)([\\\\]\\\\s,\\\"]|$)\" OR metadata.log_name = 'anomaly')"
+  }
+]
+  }
+  ],
+graphs : [
+    {
+      graphStyle: "markdown",
+      markdown: "These tabs provide visibility into **GenAI tool adoption** across your network. It identifies shadow AI usage, classifies tools by risk tier (High/Medium/Low), and tracks data transfer volumes to help security teams enforce acceptable-use policies and detect unauthorized AI tool usage.",
+      title: "AI Governance & Shadow AI Risk",
+      layout: {
+  h: 6,
+  w: 60,
+  x: 0,
+  y: 0
+}
+    },
+    {
+      description: "Total number of connections to known GenAI services within the selected time window.",
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name in ('conn', 'conn_red', 'conn_agg') AND _system_name=* AND app=*\n| let array_app = replace(app, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let allowed_tools = array_from_json('[\"chatgpt\", \"google-gemini\", \"claude\", \"anthropic\", \"openai\", \"cursor\", \"ollama\", \"github\", \"grok\", \"huggingface\", \"perplexity\", \"sora\", \"moonshot\", \"zhipu-ai\", \"alibaba-qwen\", \"baidu-ernie\", \"bytedance-doubao\", \"minimax\", \"01ai-yi\", \"sensetime\", \"iflytek-spark\", \"baichuan-ai\", \"stepfun\", \"openrouter\", \"litellm\", \"braintrust\", \"portkey\", \"helicone\", \"github-copilot\", \"codeium\", \"tabnine\", \"sourcegraph-cody\", \"amazon-q\", \"mistral\", \"cohere\", \"deepseek\", \"groq\", \"together-ai\", \"fireworks-ai\", \"replicate\", \"ai21\", \"inflection-pi\", \"lepton-ai\", \"octoai\", \"meta-ai\", \"deepl\", \"forefront-ai\", \"adept-ai\", \"otter-ai\", \"fireflies-ai\", \"notion-ai\", \"krisp\", \"tldv\", \"fathom\", \"read-ai\", \"mem-ai\", \"crewai\", \"zapier-ai\", \"midjourney\", \"stability-ai\", \"runwayml\", \"elevenlabs\", \"pika\", \"synthesia\", \"suno\", \"udio\", \"microsoft-copilot\", \"you-ai\", \"phind\", \"character-ai\", \"kagi\", \"nvidia-ngc\", \"gpt4all\", \"langsmith\", \"pinecone\", \"chroma\", \"wandb\", \"baseten\", \"modal\", \"weaviate\", \"scale-ai\", \"datarobot\", \"adobe-firefly\", \"poe\", \"leonardo-ai\", \"lakera\", \"arthur-ai\"]')\n| let keep = array_app.match_any(func(x) -> allowed_tools.contains(x))\n| filter keep=true\n| let array_uid = replace(uid, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let expanded_uid = array_uid.expand()\n| filter expanded_uid=*\n| group \"Count\" = estimate_distinct(expanded_uid)",
+      sparklineConfig: {enabled: false},
+      title: "Total GenAI Connections",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      layout: {
+  h: 6,
+  w: 20,
+  x: 0,
+  y: 6
+}
+    },
+    {
+      description: "Count of distinct GenAI application identifiers observed in network traffic.",
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name in ('conn', 'conn_red', 'conn_agg') AND _system_name=* AND app=*\n| let array_app = replace(app, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let allowed_tools = array_from_json('[\"chatgpt\", \"google-gemini\", \"claude\", \"anthropic\", \"openai\", \"cursor\", \"ollama\", \"github\", \"grok\", \"huggingface\", \"perplexity\", \"sora\", \"moonshot\", \"zhipu-ai\", \"alibaba-qwen\", \"baidu-ernie\", \"bytedance-doubao\", \"minimax\", \"01ai-yi\", \"sensetime\", \"iflytek-spark\", \"baichuan-ai\", \"stepfun\", \"openrouter\", \"litellm\", \"braintrust\", \"portkey\", \"helicone\", \"github-copilot\", \"codeium\", \"tabnine\", \"sourcegraph-cody\", \"amazon-q\", \"mistral\", \"cohere\", \"deepseek\", \"groq\", \"together-ai\", \"fireworks-ai\", \"replicate\", \"ai21\", \"inflection-pi\", \"lepton-ai\", \"octoai\", \"meta-ai\", \"deepl\", \"forefront-ai\", \"adept-ai\", \"otter-ai\", \"fireflies-ai\", \"notion-ai\", \"krisp\", \"tldv\", \"fathom\", \"read-ai\", \"mem-ai\", \"crewai\", \"zapier-ai\", \"midjourney\", \"stability-ai\", \"runwayml\", \"elevenlabs\", \"pika\", \"synthesia\", \"suno\", \"udio\", \"microsoft-copilot\", \"you-ai\", \"phind\", \"character-ai\", \"kagi\", \"nvidia-ngc\", \"gpt4all\", \"langsmith\", \"pinecone\", \"chroma\", \"wandb\", \"baseten\", \"modal\", \"weaviate\", \"scale-ai\", \"datarobot\", \"adobe-firefly\", \"poe\", \"leonardo-ai\", \"lakera\", \"arthur-ai\"]')\n| let filtered_app = array_app.filter(func(x) -> allowed_tools.contains(x))\n| let expanded_app = filtered_app.expand()\n| filter expanded_app=*\n| group unique_tools = estimate_distinct(expanded_app)",
+      sparklineConfig: {enabled: false},
+      title: "Unique GenAI Tools",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      layout: {
+  h: 6,
+  w: 20,
+  x: 20,
+  y: 6
+}
+    },
+    {
+      description: "Count of distinct internal source IPs communicating with GenAI services.",
+      graphStyle: "number",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name in ('conn', 'conn_red', 'conn_agg') AND _system_name=* AND app=*\n| let array_app = replace(app, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let allowed_tools = array_from_json('[\"chatgpt\", \"google-gemini\", \"claude\", \"anthropic\", \"openai\", \"cursor\", \"ollama\", \"github\", \"grok\", \"huggingface\", \"perplexity\", \"sora\", \"moonshot\", \"zhipu-ai\", \"alibaba-qwen\", \"baidu-ernie\", \"bytedance-doubao\", \"minimax\", \"01ai-yi\", \"sensetime\", \"iflytek-spark\", \"baichuan-ai\", \"stepfun\", \"openrouter\", \"litellm\", \"braintrust\", \"portkey\", \"helicone\", \"github-copilot\", \"codeium\", \"tabnine\", \"sourcegraph-cody\", \"amazon-q\", \"mistral\", \"cohere\", \"deepseek\", \"groq\", \"together-ai\", \"fireworks-ai\", \"replicate\", \"ai21\", \"inflection-pi\", \"lepton-ai\", \"octoai\", \"meta-ai\", \"deepl\", \"forefront-ai\", \"adept-ai\", \"otter-ai\", \"fireflies-ai\", \"notion-ai\", \"krisp\", \"tldv\", \"fathom\", \"read-ai\", \"mem-ai\", \"crewai\", \"zapier-ai\", \"midjourney\", \"stability-ai\", \"runwayml\", \"elevenlabs\", \"pika\", \"synthesia\", \"suno\", \"udio\", \"microsoft-copilot\", \"you-ai\", \"phind\", \"character-ai\", \"kagi\", \"nvidia-ngc\", \"gpt4all\", \"langsmith\", \"pinecone\", \"chroma\", \"wandb\", \"baseten\", \"modal\", \"weaviate\", \"scale-ai\", \"datarobot\", \"adobe-firefly\", \"poe\", \"leonardo-ai\", \"lakera\", \"arthur-ai\"]')\n| let keep = array_app.match_any(func(x) -> allowed_tools.contains(x))\n| filter keep=true local_orig=true\n| group active_hosts = estimate_distinct(src_endpoint.ip)",
+      sparklineConfig: {enabled: false},
+      title: "Active Internal Hosts",
+      trendConfig: {
+        enabled: false,
+        indicators: {
+          arrow: {enabled: true},
+          number: {
+            calculationType: "ABSOLUTE",
+            enabled: true
+          },
+          upwardsMeaning: "POSITIVE"
+        }
+      },
+      layout: {
+  h: 6,
+  w: 20,
+  x: 40,
+  y: 6
+}
+    },
+    {
+      description: "Stacked area chart showing connection volume over time broken down by GenAI application, revealing adoption trends and usage spikes.",
+      graphStyle: "stacked",
+      lineSmoothing: "straightLines",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name in ('conn', 'conn_red', 'conn_agg') AND _system_name=* AND app=*\n| let array_app = replace(app, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let allowed_tools = array_from_json('[\"chatgpt\", \"google-gemini\", \"claude\", \"anthropic\", \"openai\", \"cursor\", \"ollama\", \"github\", \"grok\", \"huggingface\", \"perplexity\", \"sora\", \"moonshot\", \"zhipu-ai\", \"alibaba-qwen\", \"baidu-ernie\", \"bytedance-doubao\", \"minimax\", \"01ai-yi\", \"sensetime\", \"iflytek-spark\", \"baichuan-ai\", \"stepfun\", \"openrouter\", \"litellm\", \"braintrust\", \"portkey\", \"helicone\", \"github-copilot\", \"codeium\", \"tabnine\", \"sourcegraph-cody\", \"amazon-q\", \"mistral\", \"cohere\", \"deepseek\", \"groq\", \"together-ai\", \"fireworks-ai\", \"replicate\", \"ai21\", \"inflection-pi\", \"lepton-ai\", \"octoai\", \"meta-ai\", \"deepl\", \"forefront-ai\", \"adept-ai\", \"otter-ai\", \"fireflies-ai\", \"notion-ai\", \"krisp\", \"tldv\", \"fathom\", \"read-ai\", \"mem-ai\", \"crewai\", \"zapier-ai\", \"midjourney\", \"stability-ai\", \"runwayml\", \"elevenlabs\", \"pika\", \"synthesia\", \"suno\", \"udio\", \"microsoft-copilot\", \"you-ai\", \"phind\", \"character-ai\", \"kagi\", \"nvidia-ngc\", \"gpt4all\", \"langsmith\", \"pinecone\", \"chroma\", \"wandb\", \"baseten\", \"modal\", \"weaviate\", \"scale-ai\", \"datarobot\", \"adobe-firefly\", \"poe\", \"leonardo-ai\", \"lakera\", \"arthur-ai\"]')\n| let filtered_app = array_app.filter(func(x) -> allowed_tools.contains(x))\n| let expanded_app = filtered_app.expand()\n| filter expanded_app=*\n| let uid_clean = replace(uid, \"[\\\\[\\\\]\\\"\\\\s]\", \"\")\n| group uid_list = array_agg_distinct(uid_clean) by timestamp = timebucket(timestamp, 'auto'), expanded_app\n| let count = uid_list.to_string(\",\").split(\",\").filter(func(x) -> x != \"\").distinct().len()\n| columns timestamp, expanded_app, count\n| sort - count\n| limit 25\n| transpose expanded_app on timestamp",
+      title: "GenAI Connections Over Time",
+      layout: {
+  h: 14,
+  w: 40,
+  x: 0,
+  y: 12
+}
+    },
+    {
+      dataLabelType: "PERCENTAGE",
+      description: "Pie chart showing the proportion of GenAI connections by application.",
+      graphStyle: "pie",
+      maxPieSlices: 25,
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name in ('conn', 'conn_red', 'conn_agg') AND _system_name=* AND app=*\n| let array_app = replace(app, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let allowed_tools = array_from_json('[\"chatgpt\", \"google-gemini\", \"claude\", \"anthropic\", \"openai\", \"cursor\", \"ollama\", \"github\", \"grok\", \"huggingface\", \"perplexity\", \"sora\", \"moonshot\", \"zhipu-ai\", \"alibaba-qwen\", \"baidu-ernie\", \"bytedance-doubao\", \"minimax\", \"01ai-yi\", \"sensetime\", \"iflytek-spark\", \"baichuan-ai\", \"stepfun\", \"openrouter\", \"litellm\", \"braintrust\", \"portkey\", \"helicone\", \"github-copilot\", \"codeium\", \"tabnine\", \"sourcegraph-cody\", \"amazon-q\", \"mistral\", \"cohere\", \"deepseek\", \"groq\", \"together-ai\", \"fireworks-ai\", \"replicate\", \"ai21\", \"inflection-pi\", \"lepton-ai\", \"octoai\", \"meta-ai\", \"deepl\", \"forefront-ai\", \"adept-ai\", \"otter-ai\", \"fireflies-ai\", \"notion-ai\", \"krisp\", \"tldv\", \"fathom\", \"read-ai\", \"mem-ai\", \"crewai\", \"zapier-ai\", \"midjourney\", \"stability-ai\", \"runwayml\", \"elevenlabs\", \"pika\", \"synthesia\", \"suno\", \"udio\", \"microsoft-copilot\", \"you-ai\", \"phind\", \"character-ai\", \"kagi\", \"nvidia-ngc\", \"gpt4all\", \"langsmith\", \"pinecone\", \"chroma\", \"wandb\", \"baseten\", \"modal\", \"weaviate\", \"scale-ai\", \"datarobot\", \"adobe-firefly\", \"poe\", \"leonardo-ai\", \"lakera\", \"arthur-ai\"]')\n| let filtered_app = array_app.filter(func(x) -> allowed_tools.contains(x))\n| let expanded_app = filtered_app.expand()\n| filter expanded_app=*\n| let uid_clean = replace(uid, \"[\\\\[\\\\]\\\"\\\\s]\", \"\")\n| group uid_list = array_agg_distinct(uid_clean) by app = expanded_app\n| let Count = uid_list.to_string(\",\").split(\",\").filter(func(x) -> x != \"\").distinct().len()\n| columns \"App\" = app, Count\n| sort - Count\n| limit 25",
+      title: "GenAI Distribution",
+      layout: {
+  h: 14,
+  w: 20,
+  x: 40,
+  y: 12
+}
+    },
+    {
+      description: "Scatter plot of bytes sent vs connection duration per GenAI application, useful for spotting unusually large uploads or long-lived sessions.",
+      graphStyle: "scattered_bubble",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name in ('conn', 'conn_red', 'conn_agg') AND _system_name=* AND app=*\n| let array_app = replace(app, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let allowed_tools = array_from_json('[\"chatgpt\", \"google-gemini\", \"claude\", \"anthropic\", \"openai\", \"cursor\", \"ollama\", \"github\", \"grok\", \"huggingface\", \"perplexity\", \"sora\", \"moonshot\", \"zhipu-ai\", \"alibaba-qwen\", \"baidu-ernie\", \"bytedance-doubao\", \"minimax\", \"01ai-yi\", \"sensetime\", \"iflytek-spark\", \"baichuan-ai\", \"stepfun\", \"openrouter\", \"litellm\", \"braintrust\", \"portkey\", \"helicone\", \"github-copilot\", \"codeium\", \"tabnine\", \"sourcegraph-cody\", \"amazon-q\", \"mistral\", \"cohere\", \"deepseek\", \"groq\", \"together-ai\", \"fireworks-ai\", \"replicate\", \"ai21\", \"inflection-pi\", \"lepton-ai\", \"octoai\", \"meta-ai\", \"deepl\", \"forefront-ai\", \"adept-ai\", \"otter-ai\", \"fireflies-ai\", \"notion-ai\", \"krisp\", \"tldv\", \"fathom\", \"read-ai\", \"mem-ai\", \"crewai\", \"zapier-ai\", \"midjourney\", \"stability-ai\", \"runwayml\", \"elevenlabs\", \"pika\", \"synthesia\", \"suno\", \"udio\", \"microsoft-copilot\", \"you-ai\", \"phind\", \"character-ai\", \"kagi\", \"nvidia-ngc\", \"gpt4all\", \"langsmith\", \"pinecone\", \"chroma\", \"wandb\", \"baseten\", \"modal\", \"weaviate\", \"scale-ai\", \"datarobot\", \"adobe-firefly\", \"poe\", \"leonardo-ai\", \"lakera\", \"arthur-ai\"]')\n| let filtered_app = array_app.filter(func(x) -> allowed_tools.contains(x))\n| let keep = filtered_app.match_any(func(x) -> allowed_tools.contains(x))\n| filter keep=true\n| let MBytes = (floor((orig_ip_bytes/ (1024 * 1024))* 100 + 0.5) / 100)\n| sort -MBytes\n| columns \"Duration (Seconds)\" = duration, \"Bytes (MB)\" = MBytes, \"Size\" = 1, app=filtered_app.to_string(\"\\n\")\n| limit 10000",
+      scatteredBubbleConfig: {showLabel: true},
+      title: "Outbound GenAI Outliers (Avg Bytes vs Duration)",
+      layout: {
+  h: 16,
+  w: 60,
+  x: 0,
+  y: 26
+}
+    },
+    {
+      graphStyle: "stacked_bar",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name in ('conn', 'conn_red', 'conn_agg') AND _system_name=* AND app=*\n| let array_app = replace(app, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let allowed_tools = array_from_json('[\"chatgpt\", \"google-gemini\", \"claude\", \"anthropic\", \"openai\", \"cursor\", \"ollama\", \"github\", \"grok\", \"huggingface\", \"perplexity\", \"sora\", \"moonshot\", \"zhipu-ai\", \"alibaba-qwen\", \"baidu-ernie\", \"bytedance-doubao\", \"minimax\", \"01ai-yi\", \"sensetime\", \"iflytek-spark\", \"baichuan-ai\", \"stepfun\", \"openrouter\", \"litellm\", \"braintrust\", \"portkey\", \"helicone\", \"github-copilot\", \"codeium\", \"tabnine\", \"sourcegraph-cody\", \"amazon-q\", \"mistral\", \"cohere\", \"deepseek\", \"groq\", \"together-ai\", \"fireworks-ai\", \"replicate\", \"ai21\", \"inflection-pi\", \"lepton-ai\", \"octoai\", \"meta-ai\", \"deepl\", \"forefront-ai\", \"adept-ai\", \"otter-ai\", \"fireflies-ai\", \"notion-ai\", \"krisp\", \"tldv\", \"fathom\", \"read-ai\", \"mem-ai\", \"crewai\", \"zapier-ai\", \"midjourney\", \"stability-ai\", \"runwayml\", \"elevenlabs\", \"pika\", \"synthesia\", \"suno\", \"udio\", \"microsoft-copilot\", \"you-ai\", \"phind\", \"character-ai\", \"kagi\", \"nvidia-ngc\", \"gpt4all\", \"langsmith\", \"pinecone\", \"chroma\", \"wandb\", \"baseten\", \"modal\", \"weaviate\", \"scale-ai\", \"datarobot\", \"adobe-firefly\", \"poe\", \"leonardo-ai\", \"lakera\", \"arthur-ai\"]')\n| let filtered_app = array_app.filter(func(x) -> allowed_tools.contains(x))\n| let expanded_app = filtered_app.expand()\n| filter expanded_app=*\n| group orig_bytes_sum=sum(orig_bytes), resp_bytes_sum=sum(resp_bytes) by app=expanded_app\n| sort -orig_bytes_sum\n| columns \"AppID\"= app, \"Bytes Sent\"=orig_bytes_sum, \"Bytes Received\"=resp_bytes_sum",
+      title: "Top GenAI Tools by Bytes Transferred",
+      xAxis: "grouped_data",
+      yScale: "linear",
+      description: "Stacked bar chart ranking GenAI applications by total bytes sent and received, identifying the highest-volume data transfer targets. If both conn and conn_agg are exported to SentinelOne, byte totals are counted twice; export only one of them.",
+      numBars: "24",
+      layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 42
+}
+    },
+    {
+      description: "Mapping internal /24 subnets to GenAI applications they connect to, revealing adoption patterns by network segment.",
+      graphStyle: "sankey",
+      query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name in ('conn', 'conn_red', 'conn_agg') AND _system_name=* AND app=*\n| let array_app = replace(app, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let allowed_tools = array_from_json('[\"chatgpt\", \"google-gemini\", \"claude\", \"anthropic\", \"openai\", \"cursor\", \"ollama\", \"github\", \"grok\", \"huggingface\", \"perplexity\", \"sora\", \"moonshot\", \"zhipu-ai\", \"alibaba-qwen\", \"baidu-ernie\", \"bytedance-doubao\", \"minimax\", \"01ai-yi\", \"sensetime\", \"iflytek-spark\", \"baichuan-ai\", \"stepfun\", \"openrouter\", \"litellm\", \"braintrust\", \"portkey\", \"helicone\", \"github-copilot\", \"codeium\", \"tabnine\", \"sourcegraph-cody\", \"amazon-q\", \"mistral\", \"cohere\", \"deepseek\", \"groq\", \"together-ai\", \"fireworks-ai\", \"replicate\", \"ai21\", \"inflection-pi\", \"lepton-ai\", \"octoai\", \"meta-ai\", \"deepl\", \"forefront-ai\", \"adept-ai\", \"otter-ai\", \"fireflies-ai\", \"notion-ai\", \"krisp\", \"tldv\", \"fathom\", \"read-ai\", \"mem-ai\", \"crewai\", \"zapier-ai\", \"midjourney\", \"stability-ai\", \"runwayml\", \"elevenlabs\", \"pika\", \"synthesia\", \"suno\", \"udio\", \"microsoft-copilot\", \"you-ai\", \"phind\", \"character-ai\", \"kagi\", \"nvidia-ngc\", \"gpt4all\", \"langsmith\", \"pinecone\", \"chroma\", \"wandb\", \"baseten\", \"modal\", \"weaviate\", \"scale-ai\", \"datarobot\", \"adobe-firefly\", \"poe\", \"leonardo-ai\", \"lakera\", \"arthur-ai\"]')\n| let filtered_app = array_app.filter(func(x) -> allowed_tools.contains(x))\n| let expanded_app = filtered_app.expand()\n| filter expanded_app=*\n| let octets = src_endpoint.ip.split('\\\\.')\n| let segment = octets.slice(0,3).to_string(\".\") + \".0/24\"\n| let uid_clean = replace(uid, \"[\\\\[\\\\]\\\"\\\\s]\", \"\")\n| group uid_list = array_agg_distinct(uid_clean) by segment, app=expanded_app\n| let count = uid_list.to_string(\",\").split(\",\").filter(func(x) -> x != \"\").distinct().len()\n| sort -count\n| columns source=segment, target=app, c=count\n| limit 50",
+      title: "Usage by Network Segment",
+      layout: {
+  h: 14,
+  w: 30,
+  x: 30,
+  y: 42
+},
+      colorMatching: "automatic",
+      sankeyColorScheme: "default",
+      showNodeValues: "true"
+    }
+  ]
+},
+{"tabName":"AI Detection and Response → Shadow AI & Risk Anomalies",
+"graphs":[
+  {
+    description: "Scatter plot correlating GenAI connection volume with anomaly scores from Corelight's app_id use case. Points with high item_score indicate statistically unusual activity for that application.",
+    graphStyle: "scattered_bubble",
+    query: "| join \n(metadata.product.vendor_name = 'Corelight' AND metadata.log_name in ('conn', 'conn_red', 'conn_agg') AND _system_name=* AND app=*\n| let array_app = replace(app, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let allowed_tools = array_from_json('[\"chatgpt\", \"google-gemini\", \"claude\", \"anthropic\", \"openai\", \"cursor\", \"ollama\", \"github\", \"grok\", \"huggingface\", \"perplexity\", \"sora\", \"moonshot\", \"zhipu-ai\", \"alibaba-qwen\", \"baidu-ernie\", \"bytedance-doubao\", \"minimax\", \"01ai-yi\", \"sensetime\", \"iflytek-spark\", \"baichuan-ai\", \"stepfun\", \"openrouter\", \"litellm\", \"braintrust\", \"portkey\", \"helicone\", \"github-copilot\", \"codeium\", \"tabnine\", \"sourcegraph-cody\", \"amazon-q\", \"mistral\", \"cohere\", \"deepseek\", \"groq\", \"together-ai\", \"fireworks-ai\", \"replicate\", \"ai21\", \"inflection-pi\", \"lepton-ai\", \"octoai\", \"meta-ai\", \"deepl\", \"forefront-ai\", \"adept-ai\", \"otter-ai\", \"fireflies-ai\", \"notion-ai\", \"krisp\", \"tldv\", \"fathom\", \"read-ai\", \"mem-ai\", \"crewai\", \"zapier-ai\", \"midjourney\", \"stability-ai\", \"runwayml\", \"elevenlabs\", \"pika\", \"synthesia\", \"suno\", \"udio\", \"microsoft-copilot\", \"you-ai\", \"phind\", \"character-ai\", \"kagi\", \"nvidia-ngc\", \"gpt4all\", \"langsmith\", \"pinecone\", \"chroma\", \"wandb\", \"baseten\", \"modal\", \"weaviate\", \"scale-ai\", \"datarobot\", \"adobe-firefly\", \"poe\", \"leonardo-ai\", \"lakera\", \"arthur-ai\"]')\n| let filtered_app = array_app.filter(func(x) -> allowed_tools.contains(x))\n| filter filtered_app.len() > 0\n| let array_uid = replace(uid, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let expanded_uid = array_uid.expand()\n| filter expanded_uid=*\n| let total_bytes_kb = floor(((orig_bytes + resp_bytes) / array_uid.len() / 1024) * 100 + 0.5) / 100\n| columns app=filtered_app.to_string(\", \"), total_bytes_kb, timestamp, src_endpoint.ip, uid=expanded_uid), (metadata.product.vendor_name = 'Corelight' AND metadata.log_name = 'anomaly' AND _system_name=*\n| columns uid, item_score) on uid\n| columns \"Time\"=floor(number(timestamp) / 1000000000), \"Item Score\" =number(floor(number(item_score) * 100 + 0.5) / 100), \"Total Bytes (KB)\" =number(total_bytes_kb), \"Label\"=string(app)",
+    scatteredBubbleConfig: {showLabel: true},
+    title: "Anomalous GenAI Activity Timeline",
+    layout: {
+  h: 14,
+  w: 60,
+  x: 0,
+  y: 0
+}
+  },
+  {
+    dataLabelType: "PERCENTAGE",
+    description: "Top internal host IPs ranked by number of connections to GenAI services, highlighting the heaviest users.",
+    graphStyle: "pie",
+    maxPieSlices: 25,
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name in ('conn', 'conn_red', 'conn_agg') AND _system_name=* AND app=*\n| let array_app = replace(app, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let allowed_tools = array_from_json('[\"chatgpt\", \"google-gemini\", \"claude\", \"anthropic\", \"openai\", \"cursor\", \"ollama\", \"github\", \"grok\", \"huggingface\", \"perplexity\", \"sora\", \"moonshot\", \"zhipu-ai\", \"alibaba-qwen\", \"baidu-ernie\", \"bytedance-doubao\", \"minimax\", \"01ai-yi\", \"sensetime\", \"iflytek-spark\", \"baichuan-ai\", \"stepfun\", \"openrouter\", \"litellm\", \"braintrust\", \"portkey\", \"helicone\", \"github-copilot\", \"codeium\", \"tabnine\", \"sourcegraph-cody\", \"amazon-q\", \"mistral\", \"cohere\", \"deepseek\", \"groq\", \"together-ai\", \"fireworks-ai\", \"replicate\", \"ai21\", \"inflection-pi\", \"lepton-ai\", \"octoai\", \"meta-ai\", \"deepl\", \"forefront-ai\", \"adept-ai\", \"otter-ai\", \"fireflies-ai\", \"notion-ai\", \"krisp\", \"tldv\", \"fathom\", \"read-ai\", \"mem-ai\", \"crewai\", \"zapier-ai\", \"midjourney\", \"stability-ai\", \"runwayml\", \"elevenlabs\", \"pika\", \"synthesia\", \"suno\", \"udio\", \"microsoft-copilot\", \"you-ai\", \"phind\", \"character-ai\", \"kagi\", \"nvidia-ngc\", \"gpt4all\", \"langsmith\", \"pinecone\", \"chroma\", \"wandb\", \"baseten\", \"modal\", \"weaviate\", \"scale-ai\", \"datarobot\", \"adobe-firefly\", \"poe\", \"leonardo-ai\", \"lakera\", \"arthur-ai\"]')\n| let keep = array_app.match_any(func(x) -> allowed_tools.contains(x))\n| filter keep=true local_orig=true\n| let array_uid = replace(uid, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let expanded_uid = array_uid.expand()\n| filter expanded_uid=*\n| group count=estimate_distinct(expanded_uid) by src_endpoint.ip\n| sort -count\n| limit 25",
+    title: "Top Internal Users (GenAI Connections)",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 0,
+  y: 14
+}
+  },
+  {
+    graphStyle: "stacked_bar",
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name in ('conn', 'conn_red', 'conn_agg') AND _system_name=* AND app=*\n| let array_app = replace(app, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let allowed_tools = array_from_json('[\"chatgpt\", \"google-gemini\", \"claude\", \"anthropic\", \"openai\", \"cursor\", \"ollama\", \"github\", \"grok\", \"huggingface\", \"perplexity\", \"sora\", \"moonshot\", \"zhipu-ai\", \"alibaba-qwen\", \"baidu-ernie\", \"bytedance-doubao\", \"minimax\", \"01ai-yi\", \"sensetime\", \"iflytek-spark\", \"baichuan-ai\", \"stepfun\", \"openrouter\", \"litellm\", \"braintrust\", \"portkey\", \"helicone\", \"github-copilot\", \"codeium\", \"tabnine\", \"sourcegraph-cody\", \"amazon-q\", \"mistral\", \"cohere\", \"deepseek\", \"groq\", \"together-ai\", \"fireworks-ai\", \"replicate\", \"ai21\", \"inflection-pi\", \"lepton-ai\", \"octoai\", \"meta-ai\", \"deepl\", \"forefront-ai\", \"adept-ai\", \"otter-ai\", \"fireflies-ai\", \"notion-ai\", \"krisp\", \"tldv\", \"fathom\", \"read-ai\", \"mem-ai\", \"crewai\", \"zapier-ai\", \"midjourney\", \"stability-ai\", \"runwayml\", \"elevenlabs\", \"pika\", \"synthesia\", \"suno\", \"udio\", \"microsoft-copilot\", \"you-ai\", \"phind\", \"character-ai\", \"kagi\", \"nvidia-ngc\", \"gpt4all\", \"langsmith\", \"pinecone\", \"chroma\", \"wandb\", \"baseten\", \"modal\", \"weaviate\", \"scale-ai\", \"datarobot\", \"adobe-firefly\", \"poe\", \"leonardo-ai\", \"lakera\", \"arthur-ai\"]')\n| let filtered_app = array_app.filter(func(x) -> allowed_tools.contains(x))\n| let expanded_app = filtered_app.expand()\n| filter expanded_app=*\n| let uid_clean = replace(uid, \"[\\\\[\\\\]\\\"\\\\s]\", \"\")\n| let risk_tier = expanded_app matches \"^(moonshot|zhipu-ai|alibaba-qwen|baidu-ernie|bytedance-doubao|minimax|01ai-yi|sensetime|iflytek-spark|baichuan-ai|stepfun|openrouter|litellm|braintrust|portkey|helicone)$\" ? \"High\" : expanded_app matches \"^(github-copilot|codeium|tabnine|sourcegraph-cody|amazon-q|crewai|zapier-ai|mistral|cohere|deepseek|groq|together-ai|fireworks-ai|replicate|ai21|inflection-pi|lepton-ai|octoai|meta-ai|deepl|forefront-ai|adept-ai|chatgpt|google-gemini|claude|anthropic|openai|midjourney|stability-ai|runwayml|elevenlabs|pika|synthesia|suno|udio|langsmith|pinecone|chroma|wandb|baseten|modal|weaviate)$\" ? \"Medium\" : expanded_app matches \"^(otter-ai|fireflies-ai|notion-ai|krisp|tldv|fathom|read-ai|mem-ai|microsoft-copilot|you-ai|phind|character-ai|kagi|nvidia-ngc|gpt4all|scale-ai|datarobot|adobe-firefly|poe|leonardo-ai|lakera|arthur-ai)$\" ? \"Low\" : \"Unknown\"\n| let corporate_origin = expanded_app matches \"^(moonshot|zhipu-ai|alibaba-qwen|baidu-ernie|bytedance-doubao|minimax|01ai-yi|sensetime|iflytek-spark|baichuan-ai|stepfun)$\" ? \"Chinese AI Providers\" : expanded_app matches \"^(openrouter|litellm|braintrust|portkey|helicone)$\" ? \"AI Proxy/Aggregators\" : expanded_app matches \"^(github-copilot|codeium|tabnine|sourcegraph-cody|amazon-q)$\" ? \"AI Coding Assistants\" : expanded_app matches \"^(crewai|zapier-ai)$\" ? \"AI Agents\" : expanded_app matches \"^(mistral|cohere|deepseek|groq|together-ai|fireworks-ai|replicate|ai21|inflection-pi|lepton-ai|octoai|meta-ai|deepl|forefront-ai|adept-ai)$\" ? \"Commercial LLM APIs\" : expanded_app matches \"^(otter-ai|fireflies-ai|notion-ai|krisp|tldv|fathom|read-ai|mem-ai)$\" ? \"Meeting/Productivity\" : expanded_app matches \"^(chatgpt|google-gemini|claude|anthropic|openai)$\" ? \"Major Commercial AI\" : expanded_app matches \"^(midjourney|stability-ai|runwayml|elevenlabs|pika|synthesia|suno|udio)$\" ? \"AI Image/Video/Audio\" : expanded_app matches \"^(microsoft-copilot|you-ai|phind|character-ai|kagi)$\" ? \"AI Search/Assistants\" : expanded_app matches \"^(nvidia-ngc|gpt4all)$\" ? \"Model Hubs\" : expanded_app matches \"^(langsmith|pinecone|chroma|wandb|baseten|modal|weaviate)$\" ? \"ML Platforms/Vector DBs\" : expanded_app matches \"^(scale-ai|datarobot|adobe-firefly|poe|leonardo-ai)$\" ? \"Enterprise AI\" : expanded_app matches \"^(lakera|arthur-ai)$\" ? \"AI Security/Guardrails\" : \"Other AI\"\n| group uid_list = array_agg_distinct(uid_clean) by risk_tier, corporate_origin\n| let Connections = uid_list.to_string(\",\").split(\",\").filter(func(x) -> x != \"\").distinct().len()\n| columns risk_tier, corporate_origin, Connections\n| transpose corporate_origin on risk_tier",
+    title: "Vendor Risk by Corporate Origin",
+    xAxis: "grouped_data",
+    yScale: "linear",
+    description: "Stacked bar chart showing connection volume grouped by risk tier and corporate origin category.",
+    numBars: "24",
+    layout: {
+  h: 14,
+  w: 30,
+  x: 30,
+  y: 14
+}
+  },
+  {
+    description: "Detailed table of GenAI usage ranked by risk tier and bytes sent. Shows source, destination, protocol, and volume for each application and internal host pair.",
+    graphStyle: "",
+    query: "metadata.product.vendor_name = 'Corelight' AND metadata.log_name in ('conn', 'conn_red', 'conn_agg') AND _system_name=* AND app=*\n| let array_app = replace(app, \"[\\\\[\\\\]\\\"\\\\s]\", \"\").split(',')\n| let allowed_tools = array_from_json('[\"chatgpt\", \"google-gemini\", \"claude\", \"anthropic\", \"openai\", \"cursor\", \"ollama\", \"github\", \"grok\", \"huggingface\", \"perplexity\", \"sora\", \"moonshot\", \"zhipu-ai\", \"alibaba-qwen\", \"baidu-ernie\", \"bytedance-doubao\", \"minimax\", \"01ai-yi\", \"sensetime\", \"iflytek-spark\", \"baichuan-ai\", \"stepfun\", \"openrouter\", \"litellm\", \"braintrust\", \"portkey\", \"helicone\", \"github-copilot\", \"codeium\", \"tabnine\", \"sourcegraph-cody\", \"amazon-q\", \"mistral\", \"cohere\", \"deepseek\", \"groq\", \"together-ai\", \"fireworks-ai\", \"replicate\", \"ai21\", \"inflection-pi\", \"lepton-ai\", \"octoai\", \"meta-ai\", \"deepl\", \"forefront-ai\", \"adept-ai\", \"otter-ai\", \"fireflies-ai\", \"notion-ai\", \"krisp\", \"tldv\", \"fathom\", \"read-ai\", \"mem-ai\", \"crewai\", \"zapier-ai\", \"midjourney\", \"stability-ai\", \"runwayml\", \"elevenlabs\", \"pika\", \"synthesia\", \"suno\", \"udio\", \"microsoft-copilot\", \"you-ai\", \"phind\", \"character-ai\", \"kagi\", \"nvidia-ngc\", \"gpt4all\", \"langsmith\", \"pinecone\", \"chroma\", \"wandb\", \"baseten\", \"modal\", \"weaviate\", \"scale-ai\", \"datarobot\", \"adobe-firefly\", \"poe\", \"leonardo-ai\", \"lakera\", \"arthur-ai\"]')\n| let filtered_app = array_app.filter(func(x) -> allowed_tools.contains(x))\n| let expanded_app = filtered_app.expand()\n| filter expanded_app=*\n| let risk_tier = expanded_app matches \"^(moonshot|zhipu-ai|alibaba-qwen|baidu-ernie|bytedance-doubao|minimax|01ai-yi|sensetime|iflytek-spark|baichuan-ai|stepfun|openrouter|litellm|braintrust|portkey|helicone)$\" ? \"High\" : expanded_app matches \"^(github-copilot|codeium|tabnine|sourcegraph-cody|amazon-q|crewai|zapier-ai|mistral|cohere|deepseek|groq|together-ai|fireworks-ai|replicate|ai21|inflection-pi|lepton-ai|octoai|meta-ai|deepl|forefront-ai|adept-ai|chatgpt|google-gemini|claude|anthropic|openai|midjourney|stability-ai|runwayml|elevenlabs|pika|synthesia|suno|udio|langsmith|pinecone|chroma|wandb|baseten|modal|weaviate)$\" ? \"Medium\" : expanded_app matches \"^(otter-ai|fireflies-ai|notion-ai|krisp|tldv|fathom|read-ai|mem-ai|microsoft-copilot|you-ai|phind|character-ai|kagi|nvidia-ngc|gpt4all|scale-ai|datarobot|adobe-firefly|poe|leonardo-ai|lakera|arthur-ai)$\" ? \"Low\" : \"Unknown\"\n| let corporate_origin = expanded_app matches \"^(moonshot|zhipu-ai|alibaba-qwen|baidu-ernie|bytedance-doubao|minimax|01ai-yi|sensetime|iflytek-spark|baichuan-ai|stepfun)$\" ? \"Chinese AI Providers\" : expanded_app matches \"^(openrouter|litellm|braintrust|portkey|helicone)$\" ? \"AI Proxy/Aggregators\" : expanded_app matches \"^(github-copilot|codeium|tabnine|sourcegraph-cody|amazon-q)$\" ? \"AI Coding Assistants\" : expanded_app matches \"^(crewai|zapier-ai)$\" ? \"AI Agents\" : expanded_app matches \"^(mistral|cohere|deepseek|groq|together-ai|fireworks-ai|replicate|ai21|inflection-pi|lepton-ai|octoai|meta-ai|deepl|forefront-ai|adept-ai)$\" ? \"Commercial LLM APIs\" : expanded_app matches \"^(otter-ai|fireflies-ai|notion-ai|krisp|tldv|fathom|read-ai|mem-ai)$\" ? \"Meeting/Productivity\" : expanded_app matches \"^(chatgpt|google-gemini|claude|anthropic|openai)$\" ? \"Major Commercial AI\" : expanded_app matches \"^(midjourney|stability-ai|runwayml|elevenlabs|pika|synthesia|suno|udio)$\" ? \"AI Image/Video/Audio\" : expanded_app matches \"^(microsoft-copilot|you-ai|phind|character-ai|kagi)$\" ? \"AI Search/Assistants\" : expanded_app matches \"^(nvidia-ngc|gpt4all)$\" ? \"Model Hubs\" : expanded_app matches \"^(langsmith|pinecone|chroma|wandb|baseten|modal|weaviate)$\" ? \"ML Platforms/Vector DBs\" : expanded_app matches \"^(scale-ai|datarobot|adobe-firefly|poe|leonardo-ai)$\" ? \"Enterprise AI\" : expanded_app matches \"^(lakera|arthur-ai)$\" ? \"AI Security/Guardrails\" : \"Other AI\"\n| let transport = (proto=\"icmp\" AND src_endpoint.ip matches \".*:.*\") ? \"icmp6\" : proto\n| let proto_port = transport + \"/\" + string(dst_endpoint.port)\n| let directionality = (local_orig=true AND local_resp=true) ? \"Internal\" : (local_orig=true AND local_resp=false) ? \"Outbound\" : (local_orig=false AND local_resp=true) ? \"Inbound\" : (local_orig=false AND local_resp=false) ? \"External\" : \"Unknown\"\n| let dest_country = geo_ip_country(dst_endpoint.ip)\n| let uid_clean = replace(uid, \"[\\\\[\\\\]\\\"\\\\s]\", \"\")\n| let service_clean = replace(service, \"[\\\\[\\\\]\\\"\\\\s]\", \"\")\n| group uid_list=array_agg_distinct(uid_clean), total_bytes_sent=sum(orig_ip_bytes), total_bytes_recv=sum(resp_ip_bytes), sum_of_duration=sum(duration), destinations=array_agg_distinct(dst_endpoint.ip), directionality=array_agg_distinct(directionality), transport=array_agg_distinct(proto_port), service_list=array_agg_distinct(service_clean), dest_country=array_agg_distinct(dest_country) by AppID=expanded_app, risk_tier, corporate_origin, src_endpoint.ip\n| let distinct_connections = uid_list.to_string(\",\").split(\",\").filter(func(x) -> x != \"\").distinct().len()\n| let service_final = service_list.to_string(\",\").split(\",\").filter(func(x) -> x != \"\").distinct()\n| let formatted_total_bytes_sent = total_bytes_sent >= 1099511627776 ? string(floor(total_bytes_sent / 1099511627776 * 100 + 0.5) / 100) + \" TB\" : total_bytes_sent >= 1073741824 ? string(floor(total_bytes_sent / 1073741824 * 100 + 0.5) / 100) + \" GB\" : total_bytes_sent >= 1048576 ? string(floor(total_bytes_sent / 1048576 * 100 + 0.5) / 100) + \" MB\" : total_bytes_sent >= 1024 ? string(floor(total_bytes_sent / 1024 * 100 + 0.5) / 100) + \" KB\" : string(total_bytes_sent) + \" B\"\n| let formatted_total_bytes_recv = total_bytes_recv >= 1099511627776 ? string(floor(total_bytes_recv / 1099511627776 * 100 + 0.5) / 100) + \" TB\" : total_bytes_recv >= 1073741824 ? string(floor(total_bytes_recv / 1073741824 * 100 + 0.5) / 100) + \" GB\" : total_bytes_recv >= 1048576 ? string(floor(total_bytes_recv / 1048576 * 100 + 0.5) / 100) + \" MB\" : total_bytes_recv >= 1024 ? string(floor(total_bytes_recv / 1024 * 100 + 0.5) / 100) + \" KB\" : string(total_bytes_recv) + \" B\"\n| columns \"Risk Tier\"=risk_tier, \"GenAI Application\"=AppID, \"Corporate Origin\"=corporate_origin, \"Source IP\"=src_endpoint.ip, \"Bytes Sent\"=formatted_total_bytes_sent, \"Direction\"=directionality.to_string(\"\\n\"), \"Destination IP\"=destinations.to_string(\"\\n\"), \"Destination Country\"=dest_country.to_string(\"\\n\"), \"Destination Port\"=transport.to_string(\"\\n\"), \"Service\"=service_final.to_string(\"\\n\"),\"Bytes Received\"=formatted_total_bytes_recv, \"Total Duration\"=sum_of_duration, \"Total Connections\"=distinct_connections",
+    title: "Shadow AI Stack Rank",
+    layout: {
+  h: 17,
+  w: 60,
+  x: 0,
+  y: 28
+}
+  }
+],
+filters: [
+  {
+    facet: "_system_name",
+    name: "Corelight Sensor"
+  },
+  {
+    name: "Risk Tier",
+    values: [
+      {
+        label: "All",
+        value: "metadata.log_name=*"
+      },
+      {
+        label: "High",
+        value: "(app matches \"(^|[\\\\[\\\\s,\\\"])(moonshot|zhipu-ai|alibaba-qwen|baidu-ernie|bytedance-doubao|minimax|01ai-yi|sensetime|iflytek-spark|baichuan-ai|stepfun|openrouter|litellm|braintrust|portkey|helicone)([\\\\]\\\\s,\\\"]|$)\" OR metadata.log_name = 'anomaly')"
+      },
+      {
+        label: "Medium",
+        value: "(app matches \"(^|[\\\\[\\\\s,\\\"])(github-copilot|codeium|tabnine|sourcegraph-cody|amazon-q|crewai|zapier-ai|mistral|cohere|deepseek|groq|together-ai|fireworks-ai|replicate|ai21|inflection-pi|lepton-ai|octoai|meta-ai|deepl|forefront-ai|adept-ai|chatgpt|google-gemini|claude|anthropic|openai|midjourney|stability-ai|runwayml|elevenlabs|pika|synthesia|suno|udio|langsmith|pinecone|chroma|wandb|baseten|modal|weaviate)([\\\\]\\\\s,\\\"]|$)\" OR metadata.log_name = 'anomaly')"
+      },
+      {
+        label: "Low",
+        value: "(app matches \"(^|[\\\\[\\\\s,\\\"])(otter-ai|fireflies-ai|notion-ai|krisp|tldv|fathom|read-ai|mem-ai|microsoft-copilot|you-ai|phind|character-ai|kagi|nvidia-ngc|gpt4all|scale-ai|datarobot|adobe-firefly|poe|leonardo-ai|lakera|arthur-ai)([\\\\]\\\\s,\\\"]|$)\" OR metadata.log_name = 'anomaly')"
+      }
+    ]
+  },
+]
+}]
+}
